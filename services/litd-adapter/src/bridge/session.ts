@@ -40,6 +40,7 @@ import type {
 } from '@sovereign/litd-proto';
 
 import type { LitdConnectionOptions } from '../client.js';
+import type { PsbtOps } from '../psbt.js';
 
 import {
   buildCloseChannelRequest,
@@ -79,6 +80,8 @@ export interface LitdBridgeDeps {
   readonly createUnlocker: () => UnlockerOps | Promise<UnlockerOps>;
   /** Macaroon-authed wallet surface; recreated when the macaroon changes. */
   readonly createLightning: (macaroonHex: string) => LightningOps | Promise<LightningOps>;
+  /** lnd WalletKit PSBT surface (payjoin sends); absent → those routes 501. */
+  readonly createPsbt?: (macaroonHex: string) => PsbtOps | Promise<PsbtOps>;
   /** Faraday analytics surface through litd's proxy mux; may be absent. */
   readonly createFaraday?: (macaroonHex: string) => FaradayOps | Promise<FaradayOps>;
   /** Admin macaroon bytes as hex; undefined until the wallet is initialized. */
@@ -242,6 +245,21 @@ export class LitdBridgeSession {
       this.lightningMacaroon = macaroonHex;
     }
     return this.lightningOps;
+  }
+
+  private psbt: { readonly macaroonHex: string; readonly ops: PsbtOps } | undefined;
+
+  /** lnd's PSBT surface, once the wallet is ready. */
+  async psbtOps(): Promise<PsbtOps> {
+    await this.requireReady();
+    const macaroonHex = this.lightningMacaroon;
+    if (this.deps.createPsbt === undefined || macaroonHex === undefined) {
+      throw new BridgeRequestError(501, 'PSBT sends are not available in this bridge');
+    }
+    if (this.psbt?.macaroonHex !== macaroonHex) {
+      this.psbt = { macaroonHex, ops: await this.deps.createPsbt(macaroonHex) };
+    }
+    return this.psbt.ops;
   }
 
   private async requireReady(): Promise<LightningOps> {
@@ -645,6 +663,10 @@ export async function createRealBridgeDeps(options: {
           await client.unlockWallet(req);
         },
       };
+    },
+    createPsbt: async (macaroonHex) => {
+      const { createPsbtOps } = await import('../psbt.js');
+      return createPsbtOps({ ...conn, macaroonHex });
     },
     createLightning: async (macaroonHex) => {
       const client = await createLightningClient({ ...conn, macaroonHex });

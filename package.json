@@ -33,6 +33,10 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "payjoin>uniffi-bindgen-react-native": "-",
+      "payjoin>@ubjs/core": "0.31.0-3"
+    }
   }
 }

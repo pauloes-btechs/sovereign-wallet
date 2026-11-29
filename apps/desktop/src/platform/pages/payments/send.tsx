@@ -5,13 +5,23 @@
  * fee is shown as rate × typical size and labeled as an estimate.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { sendMayHaveHappened, UNCONFIRMED_SEND_TEXT, type DecodedInvoiceView, type FeeEstimateView, type PaymentOutcomeView } from '../../../modeb/bridge-client.js';
+import {
+  sendMayHaveHappened,
+  UNCONFIRMED_SEND_TEXT,
+  type DecodedInvoiceView,
+  type FeeEstimateView,
+  type PaymentOutcomeView,
+  type PayjoinInspectView,
+  type PayjoinSendView,
+} from '../../../modeb/bridge-client.js';
+import { DEMO_REPLAY } from '../../../demo/mode.js';
 import { computeAccounts } from '../../balances.js';
 import { usePlatform, usePoll, usePrefs } from '../../context.js';
 import { Link, useLocation } from '../../router.js';
 import { Amount, Breakdown, Field, Icon, Notice, PageHeader, Panel, Skeleton, Stat, formatSats, shortId } from '../../ui.js';
 import { CopyValue, Details, addressLooksWrong, errorText, readSats } from './send-kit.js';
 import { feeCapText } from './fee-cap.js';
+import { PAYJOIN_DEMO_TEXT, PAYJOIN_WAIT_SEC, isPaymentRequest, payjoinStatus, sendRoute } from './payjoin.js';
 
 type Tab = 'lightning' | 'onchain';
 
@@ -455,6 +465,14 @@ function OnchainSend() {
   const [txid, setTxid] = useState<string | null>(null);
   const [sent, setSent] = useState<{ address: string; amountSat: number | null; rate: number } | null>(null);
   const [unconfirmed, setUnconfirmed] = useState(false);
+  const [inspected, setInspected] = useState<{ uri: string; view?: PayjoinInspectView; error?: string } | null>(null);
+  const [payjoin, setPayjoin] = useState<PayjoinSendView | null>(null);
+  // One id per distinct payment: retrying after an unclear failure reuses it,
+  // so the bridge returns the existing send instead of funding a second one.
+  const [pjRequest, setPjRequest] = useState<{ key: string; id: string } | null>(null);
+  const [pollError, setPollError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const payjoinConfig = usePoll(() => (DEMO_REPLAY ? Promise.reject(new Error(PAYJOIN_DEMO_TEXT)) : bridge.payjoinConfig()), null, [bridge]);
 
   // Fee suggestions from lnd's estimator (targets in blocks — NOT a fee rate).
   // Asked one at a time; if the node can't estimate at all, stop after the first.
@@ -477,9 +495,40 @@ function OnchainSend() {
     };
   }, [bridge]);
 
+  // A bitcoin: payment request: the bridge reads it (address, amount, payjoin offer).
+  const typed = address.trim();
+  const isRequest = isPaymentRequest(typed);
+  useEffect(() => {
+    if (!isRequest || DEMO_REPLAY) return;
+    let alive = true;
+    const t = setTimeout(() => {
+      bridge.inspectPayjoin(typed).then(
+        (view) => alive && setInspected({ uri: typed, view }),
+        (err: unknown) => alive && setInspected({ uri: typed, error: errorText(err) }),
+      );
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [bridge, typed, isRequest]);
+  const request = isRequest && inspected?.uri === typed ? inspected : null;
+  const payTo = isRequest ? request?.view?.address ?? '' : typed;
+  const fixedAmount = request?.view?.amountSat ?? null;
+  const route = sendRoute(request?.view, payjoinConfig.data?.relayUrl);
+
   const network = services.data?.network;
-  const addrProblem = addressLooksWrong(address, network);
-  const amt = readSats(amount);
+  const addrProblem = !isRequest
+    ? addressLooksWrong(address, network)
+    : DEMO_REPLAY
+      ? PAYJOIN_DEMO_TEXT
+      : request === null
+        ? 'Reading the payment request…'
+        : request.error !== undefined
+          ? `Couldn't read this payment request: ${request.error}`
+          : addressLooksWrong(payTo, network);
+  const amt = fixedAmount !== null ? { value: Number(fixedAmount) } : readSats(amount);
+  const labelText = route === 'payjoin' ? '' : label.trim();
   const rate = Number(feeRate.trim());
   const rateError = feeRate.trim() === '' ? 'Enter a fee rate.' : !Number.isInteger(rate) || rate < 1 ? 'Use a whole number of sat/vbyte, 1 or more.' : rate > 1000 ? 'That rate is unusually high. Use 1,000 sat/vbyte or less.' : null;
   const amountError = sendAll
@@ -501,14 +550,32 @@ function OnchainSend() {
     setBusy(true);
     setError(null);
     try {
+      if (route === 'payjoin') {
+        const key = `${typed}|${amt.value ?? ''}|${rate}`;
+        const requestId = pjRequest?.key === key ? pjRequest.id : crypto.randomUUID();
+        setPjRequest({ key, id: requestId });
+        setPayjoin(
+          await bridge.sendPayjoin({
+            requestId,
+            bip21: typed,
+            ...(fixedAmount === null ? { amountSat: String(amt.value) } : {}),
+            satPerVbyte: rate,
+            timeoutSec: PAYJOIN_WAIT_SEC,
+          }),
+        );
+        setSent({ address: payTo, amountSat: amt.value ?? null, rate });
+        setNow(Date.now());
+        setReviewing(false);
+        return;
+      }
       const res = await bridge.sendCoins({
-        address: address.trim(),
+        address: payTo,
         ...(sendAll ? { sendAll: true } : { amountSat: String(amt.value) }),
         satPerVbyte: rate,
-        ...(label.trim() === '' ? {} : { label: label.trim() }),
+        ...(labelText === '' ? {} : { label: labelText }),
       });
       setTxid(res.txid);
-      setSent({ address: address.trim(), amountSat: sendAll ? null : amt.value ?? null, rate });
+      setSent({ address: payTo, amountSat: sendAll ? null : amt.value ?? null, rate });
       setReviewing(false);
       toast({ title: 'Bitcoin sent', body: 'Broadcast to the network; waiting for the first confirmation.', tone: 'positive' });
       bumpRefresh();
@@ -523,7 +590,40 @@ function OnchainSend() {
     }
   };
 
+  // Follow a payjoin send about once a second until it is sent or refused.
+  const pjId = payjoin?.id;
+  const pjWaiting = payjoin?.phase.kind === 'awaiting-receiver' || payjoin?.phase.kind === 'publishing';
+  useEffect(() => {
+    if (pjId === undefined || !pjWaiting) return;
+    let alive = true;
+    const t = setInterval(() => {
+      setNow(Date.now());
+      bridge.payjoinSend(pjId).then(
+        (view) => {
+          if (!alive) return;
+          setPayjoin(view);
+          setPollError(null);
+        },
+        (err: unknown) => alive && setPollError(errorText(err)),
+      );
+    }, 1000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [bridge, pjId, pjWaiting]);
+  const pjStatus = payjoin === null ? null : payjoinStatus(payjoin, now);
+  const pjSent = pjStatus?.state === 'sent';
+  useEffect(() => {
+    if (!pjSent || pjStatus === null) return;
+    toast({ title: pjStatus.title, body: 'Broadcast to the network; waiting for the first confirmation.', tone: 'positive' });
+    bumpRefresh();
+  }, [pjSent, pjId]); // once per send
+
   const startOver = () => {
+    setPayjoin(null);
+    setPjRequest(null);
+    setPollError(null);
     setTxid(null);
     setSent(null);
     setAddress('');
@@ -539,7 +639,47 @@ function OnchainSend() {
   return (
     <div className="p-grid">
       <div className="p-span-8 p-stack">
-        {txid !== null && sent !== null ? (
+        {pjStatus !== null && sent !== null ? (
+          <section className="p-panel" aria-live="polite" data-testid="payjoin-outcome">
+            <div className="sw-result-head" data-tone={pjStatus.state === 'sent' ? 'positive' : pjStatus.state === 'refused' ? 'danger' : undefined}>
+              <Icon name={pjStatus.state === 'sent' ? 'check' : pjStatus.state === 'refused' ? 'error' : 'refresh'} size={20} />
+              <div>
+                <h2 className="p-panel-title">{pjStatus.title}</h2>
+                <div className="p-muted">{pjStatus.body}</div>
+              </div>
+            </div>
+            <div className="p-stack" style={{ marginTop: 16 }}>
+              {pjStatus.message !== undefined ? (
+                <Notice tone="danger" title="lnd's message">
+                  {pjStatus.message}
+                </Notice>
+              ) : null}
+              {pjStatus.txid !== undefined ? (
+                <div data-testid="send-txid">
+                  <Field label="Transaction id">{() => <CopyValue value={pjStatus.txid ?? ''} label="Transaction id" />}</Field>
+                </div>
+              ) : null}
+              <Details
+                rows={[
+                  { label: 'To', value: shortId(sent.address, 14, 10), mono: true },
+                  { label: 'Amount', value: <Amount sats={sent.amountSat} /> },
+                  { label: 'Fee rate', value: `${sent.rate} sat/vbyte` },
+                ]}
+              />
+              {pollError !== null && pjStatus.state === 'waiting' ? <p className="p-hint" style={{ margin: 0 }}>Couldn't refresh the status ({pollError}). Trying again.</p> : null}
+            </div>
+            {pjStatus.state !== 'waiting' ? (
+              <div className="p-row" style={{ marginTop: 20 }}>
+                <Link to="/activity" className="p-btn">
+                  View in activity
+                </Link>
+                <button type="button" className="p-btn p-btn-ghost" onClick={startOver}>
+                  Send again
+                </button>
+              </div>
+            ) : null}
+          </section>
+        ) : txid !== null && sent !== null ? (
           <section className="p-panel" aria-live="polite">
             <div className="sw-result-head" data-tone="positive">
               <Icon name="check" size={20} />
@@ -573,7 +713,11 @@ function OnchainSend() {
           <Panel title={reviewing ? 'Review on-chain send' : 'Send on-chain'} note={reviewing ? 'Check every detail. On-chain sends cannot be reversed.' : undefined}>
             {!reviewing ? (
               <div className="p-stack">
-                <Field label="Bitcoin address" error={touched ? addrProblem : null}>
+                <Field
+                  label="Bitcoin address"
+                  error={touched || (isRequest && (request !== null || DEMO_REPLAY)) ? addrProblem : null}
+                  hint={route === 'payjoin' ? 'This payment request offers payjoin, and it is on. The send will use it.' : 'An address, or a bitcoin: payment request.'}
+                >
                   {(id) => (
                     <input
                       id={id}
@@ -582,14 +726,26 @@ function OnchainSend() {
                       autoComplete="off"
                       placeholder={network === 'regtest' ? 'bcrt1q…' : network === 'mainnet' ? 'bc1q…' : 'tb1q…'}
                       value={address}
-                      onChange={(e) => setAddress(e.target.value)}
+                      onChange={(e) => {
+                        setAddress(e.target.value);
+                        if (isPaymentRequest(e.target.value)) setSendAll(false);
+                      }}
                       aria-invalid={touched && addrProblem ? true : undefined}
                     />
                   )}
                 </Field>
+                {route === 'needs-relay' ? (
+                  <Notice tone="info" title="This payment request offers payjoin">
+                    Payjoin is off, so this goes out as an ordinary transaction. To use it, set a relay in <Link to="/privacy" className="sw-link">Privacy</Link>.
+                  </Notice>
+                ) : null}
                 <div className="p-grid">
                   <div className="p-span-6">
-                    {sendAll ? (
+                    {fixedAmount !== null ? (
+                      <Field label="Amount (sats)" hint="Set by the payment request.">
+                        {(id) => <input id={id} className="p-input" disabled value={fixedAmount} />}
+                      </Field>
+                    ) : sendAll ? (
                       <Field label="Amount" hint="Everything spendable on-chain, minus the network fee.">
                         {(id) => <input id={id} className="p-input" disabled value="Entire balance" />}
                       </Field>
@@ -603,10 +759,12 @@ function OnchainSend() {
                         )}
                       </Field>
                     )}
-                    <label className="p-check" style={{ marginTop: 10 }}>
-                      <input type="checkbox" checked={sendAll} onChange={(e) => setSendAll(e.target.checked)} />
-                      <span>Send entire on-chain balance</span>
-                    </label>
+                    {!isRequest ? (
+                      <label className="p-check" style={{ marginTop: 10 }}>
+                        <input type="checkbox" checked={sendAll} onChange={(e) => setSendAll(e.target.checked)} />
+                        <span>Send entire on-chain balance</span>
+                      </label>
+                    ) : null}
                   </div>
                   <div className="p-span-6">
                     <Field
@@ -640,9 +798,11 @@ function OnchainSend() {
                     </div>
                   </div>
                 </div>
-                <Field label="Label (optional)" hint="Stored in your node's wallet with the transaction. Never sent on-chain.">
-                  {(id) => <input id={id} className="p-input" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />}
-                </Field>
+                {route !== 'payjoin' ? (
+                  <Field label="Label (optional)" hint="Stored in your node's wallet with the transaction. Never sent on-chain.">
+                    {(id) => <input id={id} className="p-input" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />}
+                  </Field>
+                ) : null}
                 {overBalance ? (
                   <Notice tone="warning" title="Amount plus fee is more than your spendable on-chain balance">
                     You have <Amount sats={accounts.onchainSpendableSat} /> confirmed and spendable. lnd will refuse this send.
@@ -663,10 +823,22 @@ function OnchainSend() {
                 <Details
                   rows={[
                     { label: 'From', value: 'On-chain wallet (confirmed coins only)' },
-                    { label: 'To', value: address.trim(), mono: true },
+                    { label: 'To', value: payTo, mono: true },
                     { label: 'Fee rate', value: `${rate} sat/vbyte` },
-                    ...(label.trim() !== '' ? [{ label: 'Label', value: label.trim() }] : []),
-                    { label: 'Timing', value: 'Broadcast immediately; confirms when a miner includes it' },
+                    ...(labelText !== '' ? [{ label: 'Label', value: labelText }] : []),
+                    ...(route === 'payjoin'
+                      ? [
+                          {
+                            label: 'Payjoin',
+                            value:
+                              "Yes. The receiver adds a coin of their own, so the transaction won't show that every input is yours. They can't change where the payment goes.",
+                          },
+                          {
+                            label: 'Timing',
+                            value: `Waits up to ${PAYJOIN_WAIT_SEC / 60} minutes for the receiver. If they don't answer, or payjoin fails, your node sends an ordinary transaction to the same address instead. Both spend the same coins, so only one can confirm.`,
+                          },
+                        ]
+                      : [{ label: 'Timing', value: 'Broadcast immediately; confirms when a miner includes it' }]),
                   ]}
                 />
                 <Breakdown
@@ -675,7 +847,9 @@ function OnchainSend() {
                     {
                       label: 'Network fee, estimated',
                       sats: estFeeSat,
-                      note: `${rate} sat/vbyte × ${TYPICAL_VBYTES} vbytes (one input, with change). More inputs cost more; lnd picks the coins.`,
+                      note: `${rate} sat/vbyte × ${TYPICAL_VBYTES} vbytes (one input, with change). More inputs cost more; lnd picks the coins.${
+                        route === 'payjoin' ? " A payjoin can cost a little more: your node may pay the fee for the receiver's extra input." : ''
+                      }`,
                     },
                   ]}
                   total={sendAll ? undefined : { label: 'Total, estimated', sats: (amt.value ?? 0) + (estFeeSat ?? 0) }}

@@ -208,6 +208,37 @@ export interface DiagnosticsView {
   readonly faraday: FaradayView;
 }
 
+/** Payjoin (BIP 77) views; mirror services/litd-adapter/src/bridge/payjoin.ts and payjoin/send.ts. */
+export interface PayjoinConfigView {
+  /** The user's OHTTP relay. Null: payjoin is off (the wallet ships with none). */
+  readonly relayUrl: string | null;
+  readonly disclosure: string;
+}
+
+export interface PayjoinInspectView {
+  readonly payjoin: boolean;
+  readonly address: string;
+  readonly amountSat: string | null;
+  readonly reason?: string;
+}
+
+export type PayjoinRoute = 'payjoin' | 'fallback';
+
+export interface PayjoinSendView {
+  readonly id: string;
+  readonly createdAt: number;
+  /** Epoch ms after which the ordinary (fallback) transaction goes out. */
+  readonly deadline: number;
+  readonly address: string;
+  readonly amountSat: string;
+  readonly fallbackTxid: string;
+  readonly phase:
+    | { readonly kind: 'awaiting-receiver' }
+    | { readonly kind: 'publishing'; readonly route: PayjoinRoute; readonly reason?: string }
+    | { readonly kind: 'sent'; readonly route: PayjoinRoute; readonly txid: string; readonly reason?: string }
+    | { readonly kind: 'needs-recovery'; readonly message: string };
+}
+
 export interface BridgeClientOptions extends BridgeBootstrap {
   /** Transport override. Defaults to the global fetch; the hosted demo
    *  injects a replay transport so the SAME client code runs over recorded
@@ -288,6 +319,38 @@ export class BridgeClient {
       ...(input.satPerVbyte === undefined ? {} : { satPerVbyte: input.satPerVbyte }),
       ...(input.label === undefined ? {} : { label: input.label }),
     });
+  }
+
+  payjoinConfig(): Promise<PayjoinConfigView> {
+    return this.call<PayjoinConfigView>('GET', '/payjoin/config');
+  }
+
+  /** null turns payjoin off. The bridge answers 400 for anything but https (or http to a loopback relay). */
+  setPayjoinRelay(relayUrl: string | null): Promise<PayjoinConfigView> {
+    return this.call<PayjoinConfigView>('PUT', '/payjoin/config', { relayUrl });
+  }
+
+  inspectPayjoin(bip21: string): Promise<PayjoinInspectView> {
+    return this.call<PayjoinInspectView>('POST', '/onchain/payjoin/inspect', { bip21 });
+  }
+
+  /** `requestId` makes a retry return the same send instead of paying twice. */
+  sendPayjoin(input: { requestId: string; bip21: string; amountSat?: string; satPerVbyte: number; timeoutSec?: number }): Promise<PayjoinSendView> {
+    return this.call<PayjoinSendView>('POST', '/onchain/payjoin/send', {
+      requestId: input.requestId,
+      bip21: input.bip21,
+      ...(input.amountSat === undefined ? {} : { amountSat: input.amountSat }),
+      satPerVbyte: input.satPerVbyte,
+      ...(input.timeoutSec === undefined ? {} : { timeoutSec: input.timeoutSec }),
+    });
+  }
+
+  payjoinSends(): Promise<{ readonly sends: readonly PayjoinSendView[] }> {
+    return this.call<{ sends: PayjoinSendView[] }>('GET', '/onchain/payjoin/sends');
+  }
+
+  payjoinSend(id: string): Promise<PayjoinSendView> {
+    return this.call<PayjoinSendView>('GET', `/onchain/payjoin/sends/${id}`);
   }
 
   channels(): Promise<ChannelsView> {

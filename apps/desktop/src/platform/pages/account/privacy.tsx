@@ -3,18 +3,21 @@
  * reports it (services operators, peers, node URIs, tapd info) and from the
  * wallet's documented design (docs/PRIVACY.md, packages/privacy) otherwise.
  */
-import type { ReactNode } from 'react';
-import { devBridgeBootstrap } from '../../../modeb/bridge-client.js';
-import { usePlatform, usePoll, usePrefs } from '../../context.js';
+import { useState, type ReactNode } from 'react';
+import { DEMO_REPLAY } from '../../../demo/mode.js';
+import { devBridgeBootstrap, type PayjoinConfigView } from '../../../modeb/bridge-client.js';
+import { usePlatform, usePoll, usePrefs, type Poll } from '../../context.js';
 import { Link } from '../../router.js';
-import { Badge, Notice, PageHeader, Panel, Skeleton, type Tone } from '../../ui.js';
+import { Badge, Field, Notice, PageHeader, Panel, Skeleton, type Tone } from '../../ui.js';
 import { Fact, Facts } from './components.js';
 
 export default function PrivacyPage() {
-  const { api, node, services } = usePlatform();
+  const { api, bridge, node, services } = usePlatform();
   const prefs = usePrefs();
   const peers = usePoll(() => api.peers(), 30_000, [api]);
   const assets = usePoll(() => api.assets(), null, [api]);
+  const payjoin = usePoll(() => (DEMO_REPLAY ? Promise.reject(new Error(PAYJOIN_DEMO_TEXT)) : bridge.payjoinConfig()), null, [bridge]);
+  const relay = payjoin.data?.relayUrl;
   const svc = services.data;
   const boot = devBridgeBootstrap(window.location.search);
   const bridgeWhere = boot === null ? '127.0.0.1 (set by the desktop app)' : boot.bridgeUrl.startsWith('/') ? `${boot.bridgeUrl} (dev proxy to 127.0.0.1)` : boot.bridgeUrl;
@@ -82,6 +85,15 @@ export default function PrivacyPage() {
       when: 'While poold runs (it polls the auctioneer)',
       sees: 'Your accounts, orders and node key. Your node’s rating is public to the market.',
       status: <Badge tone={pool.tone}>{pool.label}</Badge>,
+    },
+    {
+      who: 'This app',
+      to: 'Payjoin relay (OHTTP)',
+      where:
+        relay === undefined ? (payjoin.error ? 'Unavailable' : <Skeleton width={120} />) : relay === null ? 'None set' : <span className="p-mono">{relayHost(relay)}</span>,
+      when: 'Only during payjoin sends',
+      sees: 'Your IP address, but not the payment.',
+      status: relay === undefined ? <Badge tone="neutral">Unknown</Badge> : relay === null ? <Badge tone="positive">No connection</Badge> : <Badge tone="warning">Your relay</Badge>,
     },
     {
       who: 'tapd',
@@ -159,6 +171,8 @@ export default function PrivacyPage() {
           </div>
         </Panel>
 
+        <PayjoinPanel config={payjoin} />
+
         <div className="p-grid">
           <div className="p-span-6">
             <Panel title="Tor">
@@ -201,5 +215,96 @@ export default function PrivacyPage() {
         </div>
       </div>
     </>
+  );
+}
+
+const PAYJOIN_DEMO_TEXT = "Payjoin isn't available in the replayed demo. It needs a live node and a relay you choose.";
+
+function relayHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+function PayjoinPanel({ config }: { config: Poll<PayjoinConfigView> }) {
+  const { bridge, toast } = usePlatform();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const saved = config.data?.relayUrl ?? null;
+  const value = draft ?? saved ?? '';
+
+  const save = async (relayUrl: string | null) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await bridge.setPayjoinRelay(relayUrl);
+      setDraft(null);
+      await config.reload();
+      toast({ title: relayUrl === null ? 'Payjoin turned off' : 'Payjoin relay saved', tone: 'positive' });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Panel title="Payjoin" note="The receiver adds a coin of their own to your on-chain send, so the transaction doesn't show that every input is yours.">
+      {DEMO_REPLAY ? (
+        <Notice tone="info" title="Not available in the demo">
+          {PAYJOIN_DEMO_TEXT}
+        </Notice>
+      ) : config.data === undefined ? (
+        config.error ? (
+          <Notice tone="danger" title="Couldn't load the payjoin setting">
+            {config.error}
+          </Notice>
+        ) : (
+          <Skeleton height={28} />
+        )
+      ) : (
+        <div className="p-stack">
+          <Facts>
+            <Fact label="Right now" help="Payment requests that offer payjoin use it only while a relay is set.">
+              {saved === null ? <Badge tone="neutral">Off</Badge> : <Badge tone="info">On, through {relayHost(saved)}</Badge>}
+            </Fact>
+          </Facts>
+          <p className="p-muted" style={{ margin: 0 }}>{config.data.disclosure}</p>
+          <Field label="OHTTP relay URL" hint="The wallet ships with no relay. Use https." error={error}>
+            {(id) => (
+              <input
+                id={id}
+                className="p-input p-mono"
+                spellCheck={false}
+                autoComplete="off"
+                placeholder="https://"
+                value={value}
+                onChange={(e) => setDraft(e.target.value)}
+                aria-invalid={error ? true : undefined}
+              />
+            )}
+          </Field>
+          <div className="p-row">
+            <button type="button" className="p-btn p-btn-primary" disabled={busy || value.trim() === '' || value.trim() === saved} onClick={() => void save(value.trim())}>
+              {busy ? 'Saving…' : 'Save relay'}
+            </button>
+            <button
+              type="button"
+              className="p-btn p-btn-ghost"
+              disabled={busy || saved === null}
+              onClick={() => {
+                setDraft(null);
+                void save(null);
+              }}
+            >
+              Turn off
+            </button>
+          </div>
+        </div>
+      )}
+    </Panel>
   );
 }

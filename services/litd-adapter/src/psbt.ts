@@ -37,6 +37,8 @@ export interface PsbtOps {
     readonly outputs: Readonly<Record<string, bigint>>;
     readonly satPerVbyte: bigint;
     readonly minConfs: number;
+    /** How long lnd holds the inputs. Omitted: lnd's default (10 minutes). */
+    readonly lockExpirationSeconds?: bigint;
   }): Promise<FundedPsbt>;
   /** Signs and finalizes every input lnd owns. Inputs lnd does not own must
    * already carry final witness data, or lnd refuses. */
@@ -92,7 +94,7 @@ export interface WalletKitRpc {
 
 export function psbtOpsFromClient(client: WalletKitRpc): PsbtOps {
   return {
-    fundPsbt: async ({ outputs, satPerVbyte, minConfs }) => {
+    fundPsbt: async ({ outputs, satPerVbyte, minConfs, lockExpirationSeconds }) => {
       const { response } = await client.fundPsbt({
         template: { oneofKind: 'raw', raw: { inputs: [], outputs: { ...outputs } } },
         fees: { oneofKind: 'satPerVbyte', satPerVbyte },
@@ -103,7 +105,7 @@ export function psbtOpsFromClient(client: WalletKitRpc): PsbtOps {
         coinSelectionStrategy: 0,
         maxFeeRatio: 0,
         customLockId: new Uint8Array(),
-        lockExpirationSeconds: 0n,
+        lockExpirationSeconds: lockExpirationSeconds ?? 0n,
         inputReleaseAfterSpendConfs: 0,
       });
       return {

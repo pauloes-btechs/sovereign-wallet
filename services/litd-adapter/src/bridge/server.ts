@@ -17,6 +17,7 @@ import { outputType } from '@sovereign/wallet-core';
 import { BridgeRequestError, sessionJsonReplacer, type LitdBridgeSession } from './session.js';
 import { requireSendableAddress } from './address-policy.js';
 import { mapPaymentView, RequestValidationError } from '../state-mappings.js';
+import { routePayjoin, type BridgePayjoin } from './payjoin.js';
 import { NO_ROUTE, routeSubServers } from './subserver-routes.js';
 import type { SubServerHub } from './subservers.js';
 
@@ -29,6 +30,8 @@ export interface BridgeServerOptions {
   readonly onLog?: (line: string) => void;
   /** Loop / Pool / Taproot Assets / litd status routes (absent → those paths 404). */
   readonly subServers?: SubServerHub;
+  /** Payjoin relay setting and sends (absent → those paths 404). */
+  readonly payjoin?: BridgePayjoin;
 }
 
 type Json = Record<string, unknown>;
@@ -409,6 +412,14 @@ export function createLitdBridgeServer(options: BridgeServerOptions): Server {
 
     if (options.subServers !== undefined) {
       const out = await routeSubServers(options.subServers, method, path, post);
+      if (out !== NO_ROUTE) {
+        sendJson(res, 200, out);
+        return;
+      }
+    }
+
+    if (options.payjoin !== undefined) {
+      const out = await routePayjoin(options.payjoin, method, path, post);
       if (out !== NO_ROUTE) {
         sendJson(res, 200, out);
         return;
