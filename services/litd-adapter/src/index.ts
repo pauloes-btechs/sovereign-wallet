@@ -27,6 +27,16 @@ export {
   waitForServices,
 } from './client.js';
 export type { LitdConnectionOptions } from './client.js';
+export {
+  createPsbtOps,
+  psbtOpsFromClient,
+  PublishRefusedError,
+  type FinalizedPsbt,
+  type FundedPsbt,
+  type PsbtOps,
+  type UtxoLease,
+  type WalletKitRpc,
+} from './psbt.js';
 
 export {
   LitdLoopPort,

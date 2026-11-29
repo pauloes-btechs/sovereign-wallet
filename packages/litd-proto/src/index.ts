@@ -74,3 +74,10 @@ export * as Pool from './generated/pool';
 export * as PoolClient from './generated/pool.client';
 export * as PoolAuctioneer from './generated/auctioneer';
 export * as PoolAuctioneerClient from './generated/auctioneer.client';
+// walletrpc.WalletKit + signrpc.Signer (LND v0.21.8-beta): PSBT funding,
+// signing, finalizing and publishing, plus UTXO leases. Their messages
+// collide with lnrpc names (Transaction, ListUnspentRequest, KeyDescriptor),
+// so they stay namespaced.
+export * as walletKit from './generated/walletkit';
+export * as walletKitClient from './generated/walletkit.client';
+export * as signer from './generated/signer';

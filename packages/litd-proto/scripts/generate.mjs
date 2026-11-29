@@ -44,6 +44,10 @@ const protoFiles = [
   'common.proto',
   'pool.proto',
   'auctioneer.proto',
+  // walletrpc.WalletKit (imports lightning + signer): PSBT funding, signing
+  // and publishing — the surface payjoin sends are built on.
+  'signer.proto',
+  'walletkit.proto',
 ];
 const res = spawnSync(
   process.execPath,
