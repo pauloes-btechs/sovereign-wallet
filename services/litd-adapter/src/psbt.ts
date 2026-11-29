@@ -41,7 +41,9 @@ export interface PsbtOps {
   /** Signs and finalizes every input lnd owns. Inputs lnd does not own must
    * already carry final witness data, or lnd refuses. */
   finalizePsbt(psbt: Uint8Array): Promise<FinalizedPsbt>;
-  /** Broadcast. lnd reports refusal in-band (`publishError`); this throws it. */
+  /** Broadcast. Throws PublishRefusedError when lnd or its chain backend
+   * rejects the transaction; any other error means lnd was not reachable
+   * and the same transaction can be published again later. */
   publishTransaction(rawTx: Uint8Array, label: string): Promise<void>;
   releaseLeases(leases: readonly UtxoLease[]): Promise<void>;
 }
@@ -51,6 +53,25 @@ export class PublishRefusedError extends Error {
     super(`lnd refused to publish the transaction: ${publishError}`);
     this.name = 'PublishRefusedError';
   }
+}
+
+/** gRPC status names (protobuf-ts RpcError.code) that mean "lnd did not
+ * answer", as opposed to "lnd answered no". */
+const UNREACHABLE_CODES = new Set(['UNAVAILABLE', 'DEADLINE_EXCEEDED', 'CANCELLED', 'RESOURCE_EXHAUSTED', 'UNIMPLEMENTED']);
+/** lnd lifecycle states that refuse every call until they pass. */
+const NOT_READY = /wallet locked|not yet ready|in the process of starting|unknown service/i;
+
+/**
+ * lnd reports a rejected broadcast two ways: in-band as `publishError`, or
+ * as a gRPC error carrying the backend's reason (seen on regtest: btcd's
+ * "mandatory script verify flag failed" arrives as status UNKNOWN). Both are
+ * refusals. Only unreachability and startup states are worth retrying.
+ */
+export function isPublishRefusal(err: unknown): err is Error {
+  if (!(err instanceof Error)) return false;
+  const code = 'code' in err && typeof err.code === 'string' ? err.code : undefined;
+  if (code === undefined) return false; // not a gRPC answer: transport failure
+  return !UNREACHABLE_CODES.has(code) && !NOT_READY.test(err.message);
 }
 
 /** Raw txid hash bytes are little-endian; display order is reversed. */
@@ -100,8 +121,14 @@ export function psbtOpsFromClient(client: WalletKitRpc): PsbtOps {
       return { signedPsbt: response.signedPsbt, rawTx: response.rawFinalTx };
     },
     publishTransaction: async (rawTx, label) => {
-      const { response } = await client.publishTransaction({ txHex: rawTx, label });
-      if (response.publishError !== '') throw new PublishRefusedError(response.publishError);
+      let publishError: string;
+      try {
+        publishError = (await client.publishTransaction({ txHex: rawTx, label })).response.publishError;
+      } catch (err) {
+        if (isPublishRefusal(err)) throw new PublishRefusedError(err.message);
+        throw err;
+      }
+      if (publishError !== '') throw new PublishRefusedError(publishError);
     },
     releaseLeases: async (leases) => {
       for (const lease of leases) {

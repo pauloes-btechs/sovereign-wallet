@@ -6,7 +6,16 @@ import { PublishRefusedError, psbtOpsFromClient, type WalletKitRpc } from './psb
 
 const TXID = 'aa'.repeat(31) + '01';
 
-function fakeWalletKit(publishError = ''): WalletKitRpc & { readonly calls: { fund: walletKit.FundPsbtRequest[]; release: walletKit.ReleaseOutputRequest[] } } {
+class FakeRpcError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+  ) {
+    super(message);
+  }
+}
+
+function fakeWalletKit(publishError = '', publishThrows?: Error): WalletKitRpc & { readonly calls: { fund: walletKit.FundPsbtRequest[]; release: walletKit.ReleaseOutputRequest[] } } {
   const calls = { fund: [] as walletKit.FundPsbtRequest[], release: [] as walletKit.ReleaseOutputRequest[] };
   return {
     calls,
@@ -32,7 +41,10 @@ function fakeWalletKit(publishError = ''): WalletKitRpc & { readonly calls: { fu
       };
     },
     finalizePsbt: async () => ({ response: { signedPsbt: new Uint8Array([4]), rawFinalTx: new Uint8Array([5]) } }),
-    publishTransaction: async () => ({ response: { publishError } }),
+    publishTransaction: async () => {
+      if (publishThrows !== undefined) throw publishThrows;
+      return { response: { publishError } };
+    },
     releaseOutput: async (input) => {
       calls.release.push(input);
       return { response: { status: 'released' } };
@@ -56,6 +68,22 @@ describe('psbtOpsFromClient', () => {
     const ops = psbtOpsFromClient(fakeWalletKit('insufficient fee'));
     await expect(ops.publishTransaction(new Uint8Array([5]), 'label')).rejects.toBeInstanceOf(PublishRefusedError);
     await expect(ops.publishTransaction(new Uint8Array([5]), 'label')).rejects.toThrow(/insufficient fee/);
+  });
+
+  it('treats a backend rejection delivered as a gRPC error as a refusal', async () => {
+    const ops = psbtOpsFromClient(fakeWalletKit('', new FakeRpcError('mandatory script verify flag failed', 'UNKNOWN')));
+    await expect(ops.publishTransaction(new Uint8Array([5]), 'label')).rejects.toBeInstanceOf(PublishRefusedError);
+  });
+
+  it.each([
+    ['unreachable lnd', new FakeRpcError('connect ECONNREFUSED', 'UNAVAILABLE')],
+    ['a locked wallet', new FakeRpcError('wallet locked, unlock it to enable full RPC access', 'UNKNOWN')],
+    ['a transport failure with no gRPC status', new Error('socket hang up')],
+  ])('does not call %s a refusal, so the same tx can be republished', async (_what, err) => {
+    const ops = psbtOpsFromClient(fakeWalletKit('', err));
+    const failure = await ops.publishTransaction(new Uint8Array([5]), 'label').catch((e: unknown) => e);
+    expect(failure).toBe(err);
+    expect(failure).not.toBeInstanceOf(PublishRefusedError);
   });
 
   it('publishes without error when lnd accepts', async () => {

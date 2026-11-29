@@ -29,6 +29,7 @@ export {
 export type { LitdConnectionOptions } from './client.js';
 export {
   createPsbtOps,
+  isPublishRefusal,
   psbtOpsFromClient,
   PublishRefusedError,
   type FinalizedPsbt,
