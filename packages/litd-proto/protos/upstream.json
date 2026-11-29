@@ -80,6 +80,14 @@
     "lit-status.proto": {
       "module": "github.com/lightninglabs/lightning-terminal",
       "path": "litrpc/lit-status.proto"
+    },
+    "walletkit.proto": {
+      "module": "github.com/lightningnetwork/lnd",
+      "path": "lnrpc/walletrpc/walletkit.proto"
+    },
+    "signer.proto": {
+      "module": "github.com/lightningnetwork/lnd",
+      "path": "lnrpc/signrpc/signer.proto"
     }
   }
 }

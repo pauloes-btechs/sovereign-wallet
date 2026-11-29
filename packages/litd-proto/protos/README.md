@@ -77,6 +77,17 @@ come from the node's own forwarded-HTLC history.
   Self-contained. Backs the bridge's `/services` health view (replaces
   readiness inferred from error strings).
 
+- `walletkit.proto`, `signer.proto` — the `walletrpc.WalletKit` service
+  (FundPsbt, SignPsbt, FinalizePsbt, PublishTransaction, ListUnspent,
+  LeaseOutput/ReleaseOutput) and the `signrpc` types it imports. Vendored
+  from [`lightningnetwork/lnd` at tag `v0.21.8-beta`](https://github.com/lightningnetwork/lnd/tree/v0.21.8-beta/lnrpc/walletrpc)
+  (`lnrpc/walletrpc/walletkit.proto`, `lnrpc/signrpc/signer.proto` — the LND
+  litd v0.17.11 bundles; added 2026-11-28). The import of
+  `signrpc/signer.proto` is flattened to `signer.proto`. Served on the
+  embedded LND's gRPC listener like `routerrpc`. Backs payjoin sends, which
+  need a funded, signed PSBT rather than SendCoins. Exported as the
+  `walletKit` / `walletKitClient` / `signer` namespaces.
+
 tapd differs: in integrated mode the tapd sub-server registers its gRPC
 services on litd's own TLS mux (`httpslisten`, default 127.0.0.1:8443) —
 NOT on the embedded LND's raw listener. Calls authenticate with tapd's own
