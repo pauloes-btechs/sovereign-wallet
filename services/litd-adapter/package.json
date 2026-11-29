@@ -33,8 +33,11 @@
   "dependencies": {
     "@grpc/grpc-js": "^1.14.7",
     "@protobuf-ts/grpc-transport": "^2.11.1",
-    "@sovereign/litd-proto": "workspace:*",
+    "@scure/btc-signer": "2.4.1",
     "@sovereign/liquidity": "workspace:*",
-    "@sovereign/wallet-core": "workspace:*"
+    "@sovereign/litd-proto": "workspace:*",
+    "@sovereign/privacy": "workspace:*",
+    "@sovereign/wallet-core": "workspace:*",
+    "payjoin": "0.26.0"
   }
 }

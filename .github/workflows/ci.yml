@@ -120,6 +120,11 @@ jobs:
           # so Go no longer auto-downloads a newer toolchain; request one that fits.
           go-version: '1.25'
       - run: go install github.com/btcsuite/btcd@v0.26.2
+      # payjoin-mailroom (BIP 77 payjoin directory + OHTTP relay) for the
+      # payjoin send test: the release payjoin-ffi 0.26.0 ships with, built
+      # from crates.io against its own Cargo.lock (see the script).
+      - name: Install payjoin-mailroom
+        run: harness/regtest/scripts/payjoin-mailroom.sh install
       - name: Boot the regtest harness
         run: |
           # Pre-create bind-mount host dirs: docker creates them as root,
@@ -168,6 +173,8 @@ jobs:
           for d in lnd-alice lnd-bob litd-lnd litd-lit; do
             sudo chown -R "$(id -u):$(id -g)" "harness/regtest/data/$d"
           done
+      - name: Start payjoin directory + OHTTP relay
+        run: harness/regtest/scripts/payjoin-mailroom.sh start
       - name: Run integration suite
         # A healthy run takes ~2 minutes; fail fast with a clear error rather
         # than sitting silent until the job limit (issue #44).
@@ -179,6 +186,9 @@ jobs:
             echo "::error::integration suite exceeded 15 minutes and was killed: a test or its teardown hung; the last test named in the log above is where it stopped"
           fi
           exit "$status"
+      - name: payjoin-mailroom logs (on failure)
+        if: failure()
+        run: tail -n 200 harness/regtest/data/payjoin-mailroom/*.log || true
       - name: Mailbox + litd logs (on failure)
         # LNC pairing failures surface in the suite only as a connect
         # timeout; the mailbox (aperture) and litd's session client logs

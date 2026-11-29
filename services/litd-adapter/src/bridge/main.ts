@@ -24,6 +24,7 @@ import path from 'node:path';
 import { buildLitdConfig, pickFreeLoopbackPort, type LitdBackendOptions, type LitdNetwork } from '../config.js';
 import { launchLitdSidecar, type LaunchedLitd } from '../launcher.js';
 import { LitdBridgeSession, createRealBridgeDeps } from './session.js';
+import { BridgePayjoin } from './payjoin.js';
 import { createLitdBridgeServer } from './server.js';
 import { planSubServers } from './subserver-config.js';
 import { SubServerHub } from './subservers.js';
@@ -243,7 +244,10 @@ async function main(): Promise<void> {
     onLog: log,
   });
 
-  const server = createLitdBridgeServer({ session, token, onLog: log, subServers });
+  const payjoin = new BridgePayjoin({ dataDir: path.join(args.dataDir, 'bridge'), psbt: () => session.psbtOps() });
+  await payjoin.load();
+
+  const server = createLitdBridgeServer({ session, token, onLog: log, subServers, payjoin });
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(bridgePort, '127.0.0.1', () => resolve());
@@ -267,8 +271,22 @@ async function main(): Promise<void> {
 
   log(`litd-bridge listening on 127.0.0.1:${bridgePort} (bootstrap: ${bootstrapPath})`);
 
+  // Finish payjoin sends an earlier bridge left mid-flight, once lnd can sign.
+  void (async () => {
+    for (;;) {
+      try {
+        await session.psbtOps();
+        await payjoin.sends.resumeAll();
+        return;
+      } catch {
+        await new Promise((r) => setTimeout(r, 10_000));
+      }
+    }
+  })();
+
   const shutdown = async (signal: string) => {
     log(`received ${signal} — shutting down bridge`);
+    payjoin.sends.stop();
     server.close();
     if (launched !== undefined) {
       await launched.stop(5_000);

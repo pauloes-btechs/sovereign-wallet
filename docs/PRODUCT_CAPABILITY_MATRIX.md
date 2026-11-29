@@ -34,6 +34,7 @@ React UI → `waved` REST gateway (Wavelength). Mobile everyday = Wavelength SDK
 | Unlock | ✅ | Gate screen; exercised on every bridge restart of the local stack (was 🟨). Relaunch on an existing wallet used to time out; fixed (`client.ts` service-up evidence) |
 | On-chain balance, receive address, send, fee estimate | ✅ | Receive (QR, `bitcoin:` URI, deposit detection) and Send (review, fee rate, txid) verified on regtest. Fee-rate/target mix-up fixed; `/onchain/estimate-fee` sent no outputs and always failed — fixed |
 | On-chain transaction history | ✅ | New `GET /lnd/transactions`; merged into Activity with confirmations, fee and wallet label |
+| Payjoin send (BIP 77) | ✅ | Send accepts a `bitcoin:` payment request; with a user-set OHTTP relay (Privacy page) it pays through payjoin and falls back to the signed ordinary transaction if the receiver doesn't answer. Verified on regtest (btcd + LND v0.21.8-beta + payjoin-mailroom 0.1.3): payjoin, fallback, and resume after a bridge restart. Receiving payjoins: ⬜ |
 | Taproot (p2tr) receive addresses | ⬜ | Only p2wkh/np2wkh allowed |
 | UTXO list / coin control | ⬜ | No ListUnspent route |
 | Lightning pay (BOLT11) + decode | ✅ | Decode → review (fee cap, total, destination) → pay → real fee and preimage; verified. Memo/destination of past payments decoded on demand in Activity. Still bypasses `packages/payments` intents |

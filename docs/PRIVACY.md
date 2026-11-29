@@ -48,6 +48,31 @@ truth — the UI renders it verbatim in onboarding and help.
 | User's own litd (mobile, via LNC relay) | Mobile Mode B access | Mobile access down; desktop unaffected |
 | LNC relay (Lightning Labs-documented transport) | Mobile pairing transport | E2E-encrypted relay only — sees no wallet data; pairing fails offline |
 | Loop/Pool services (optional liquidity) | Swaps, leases | Liquidity features degrade; nothing executes without explicit user action |
+| Payjoin OHTTP relay (optional, user-chosen; none by default) | Payjoin sends (BIP 77): offering the transaction to a receiver's payjoin directory and collecting its answer | Payjoin sends fall back to an ordinary transaction; nothing else is affected |
+
+## Payjoin sends (Mode B desktop)
+
+A payjoin (BIP 77, via the `payjoin` SDK from rust-payjoin) has the receiver
+add an input of its own, so the transaction no longer shows that every input
+belongs to the sender. What leaves the device:
+
+- **Only to the relay you set.** The wallet ships with no relay; payjoin is
+  off until you enter one on the Privacy page. The relay is registered with
+  the egress policy at that moment and is the only host payjoin contacts.
+  The receiver's directory is reached through it, never directly.
+- **What each party sees.** The relay sees your IP address but only
+  OHTTP-encrypted bytes. The directory sees the encrypted payment but not
+  your IP address. The receiver sees the transaction you offer, which is a
+  fully signed ordinary payment to it.
+- **What the receiver cannot do.** Change the payee output: output
+  substitution is always disabled, so the address checked by the send guards
+  (including the BIP-360 refusal) is the one paid.
+- **Always one payment.** If the receiver does not answer before the
+  deadline, or anything in the payjoin fails, the signed ordinary
+  transaction is broadcast instead. Both spend the same coins, so at most
+  one can confirm. The send's state, including that fallback transaction,
+  is kept in the bridge data directory (`bridge/payjoin/`, files mode 0600)
+  so a restart resumes it rather than losing or repeating it.
 
 ## Data at rest
 
