@@ -117,8 +117,15 @@ jobs:
           # so Go no longer auto-downloads a newer toolchain; request one that fits.
           go-version: '1.25'
       - run: go install github.com/btcsuite/btcd@v0.26.2
+      # payjoin-mailroom (BIP 77 directory + OHTTP relay) for the payjoin send
+      # test, as in ci.yml's integration job. Without it that test fails with
+      # ECONNREFUSED 127.0.0.1:18090 on every release (issue #62).
+      - name: Install payjoin-mailroom
+        run: harness/regtest/scripts/payjoin-mailroom.sh install
       - name: Boot the regtest harness on the new images
         run: SOVEREIGN_BTCD_BIN="$(go env GOPATH)/bin/btcd" scripts/upstream-watch/boot-harness.sh
+      - name: Start payjoin directory + OHTTP relay
+        run: harness/regtest/scripts/payjoin-mailroom.sh start
       - name: Run integration suite
         id: integration
         continue-on-error: true
@@ -140,7 +147,9 @@ jobs:
           printf '{"integration":"%s"}\n' "${{ steps.integration.outcome }}" > out/results.json
       - name: Harness logs
         if: always()
-        run: docker compose -f harness/regtest/docker-compose.yml logs --tail=300 > out/harness.log 2>&1 || true
+        run: |
+          docker compose -f harness/regtest/docker-compose.yml logs --tail=300 > out/harness.log 2>&1 || true
+          tail -n 200 harness/regtest/data/payjoin-mailroom/*.log > out/payjoin-mailroom.log 2>&1 || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:

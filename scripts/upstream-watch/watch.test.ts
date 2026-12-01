@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 // @ts-expect-error — plain ESM script module, no type declarations
 import { compareVersions, currentPins, diffModels, flattenImports, goVersionToRef, isPrerelease, parseGoMod, protoModel } from './lib.mjs';
 // @ts-expect-error — plain ESM script module, no type declarations
@@ -429,5 +431,38 @@ describe('quantum readiness: committed baseline', () => {
     expect(base.shrincs).not.toBeNull();
     expect(Array.isArray(base.shrincs?.prs)).toBe(true);
     expect(Array.isArray(base.shrincs?.bips)).toBe(true);
+  });
+});
+
+describe('workflow parity with ci.yml', () => {
+  // The watch's integration job must start every harness service the CI
+  // integration job starts, or tests that need it fail on every release and
+  // the watch reports a breakage that isn't upstream's (issue #62: the
+  // payjoin test got ECONNREFUSED 127.0.0.1:18090 because the watch never
+  // started payjoin-mailroom).
+  const root = fileURLToPath(new URL('../..', import.meta.url));
+  const jobBlock = (workflow: string, job: string): string => {
+    const text = readFileSync(`${root}.github/workflows/${workflow}`, 'utf8');
+    const lines = text.split('\n');
+    const start = lines.findIndex((l) => l === `  ${job}:`);
+    expect(start, `${workflow} job ${job}`).toBeGreaterThanOrEqual(0);
+    const rest = lines.slice(start + 1);
+    const end = rest.findIndex((l) => /^ {2}[\w-]+:\s*$/.test(l));
+    return (end === -1 ? rest : rest.slice(0, end)).join('\n');
+  };
+  const harnessScripts = (block: string): string[] =>
+    [...block.matchAll(/harness\/regtest\/scripts\/[\w.-]+\.sh \w+/g)].map((m) => m[0]);
+
+  it('the upstream-watch integration job starts every harness service ci.yml does, before the suite', () => {
+    const ci = harnessScripts(jobBlock('ci.yml', 'integration'));
+    expect(ci).toContain('harness/regtest/scripts/payjoin-mailroom.sh start');
+    const watch = jobBlock('upstream-watch.yml', 'integration');
+    const suiteAt = watch.indexOf('pnpm test:integration');
+    expect(suiteAt).toBeGreaterThan(0);
+    for (const cmd of ci) {
+      const at = watch.indexOf(cmd);
+      expect(at, `upstream-watch integration job is missing \`${cmd}\``).toBeGreaterThanOrEqual(0);
+      expect(at, `\`${cmd}\` must run before the integration suite`).toBeLessThan(suiteAt);
+    }
   });
 });
