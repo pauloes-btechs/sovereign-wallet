@@ -36,7 +36,8 @@
     ],
     "overrides": {
       "payjoin>uniffi-bindgen-react-native": "-",
-      "payjoin>@ubjs/core": "0.31.0-3"
+      "payjoin>@ubjs/core": "0.31.0-3",
+      "cross-spawn@>=7.0.0 <7.1.0": "^7.1.2"
     }
   }
 }
