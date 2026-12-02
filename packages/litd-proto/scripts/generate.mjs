@@ -13,6 +13,8 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { ensureProtoc, sleepSync } from './ensure-protoc.mjs';
+
 const pkgRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const protosDir = path.join(pkgRoot, 'protos');
 const outDir = path.join(pkgRoot, 'src', 'generated');
@@ -49,6 +51,18 @@ const protoFiles = [
   'signer.proto',
   'walletkit.proto',
 ];
+
+// The wrapper resolves package.json#config.protocVersion from its cwd, so
+// both calls run in this package.
+const protocVersion = ensureProtoc({
+  runVersion: () => {
+    const r = spawnSync(process.execPath, [protocWrapper, '--version'], { cwd: pkgRoot, encoding: 'utf8' });
+    return { status: r.status, output: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? String(r.error) : ''}` };
+  },
+  sleep: sleepSync,
+});
+console.log(`using ${protocVersion}`);
+
 const res = spawnSync(
   process.execPath,
   [
@@ -58,7 +72,7 @@ const res = spawnSync(
     `--proto_path=${protosDir}`,
     ...protoFiles.map((f) => path.join(protosDir, f)),
   ],
-  { stdio: 'inherit' },
+  { stdio: 'inherit', cwd: pkgRoot },
 );
 if (res.error ?? res.status !== 0) {
   throw new Error(`protoc generation failed (status ${res.status}): ${res.stderr}`);
