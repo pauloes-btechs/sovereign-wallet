@@ -21,7 +21,7 @@
   "devDependencies": {
     "@grpc/grpc-js": "^1.14.7",
     "@protobuf-ts/grpc-transport": "^2.11.1",
-    "@types/node": "^22.20.5",
+    "@types/node": "^22.20.7",
     "typescript": "^5.7.2",
     "vitest": "^3.0.5"
   }
