@@ -1,13 +1,13 @@
 {
-  "recordedAt": "2026-11-26",
+  "recordedAt": "2026-12-08",
   "bips": {
     "360": {
       "file": "bip-0360.mediawiki",
       "present": true,
       "status": "Draft",
       "version": "0.12.1",
-      "lastCommitSha": "e7263a4cfe500c89e4269889244606953691ca33",
-      "lastCommitDate": "2026-08-03T04:03:44Z"
+      "lastCommitSha": "5fd96e901f0e92c94ed22d6f8e38222384fede09",
+      "lastCommitDate": "2026-12-02T22:19:34Z"
     },
     "361": {
       "file": "bip-0361.mediawiki",
@@ -54,6 +54,18 @@
       "title": "script: add BIP360 P2MR validation, policy plumbing, and tests",
       "state": "closed",
       "url": "https://github.com/bitcoin/bitcoin/pull/35109"
+    },
+    {
+      "number": 37107,
+      "title": "Research/post quantum benchmarks",
+      "state": "closed",
+      "url": "https://github.com/bitcoin/bitcoin/pull/37107"
+    },
+    {
+      "number": 37129,
+      "title": "proto: ML-DSA-65 witness v2 (P2PQ) spend path — prototype for discussion",
+      "state": "closed",
+      "url": "https://github.com/bitcoin/bitcoin/pull/37129"
     }
   ],
   "shrincs": {
