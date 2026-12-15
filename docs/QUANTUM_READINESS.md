@@ -8,7 +8,7 @@ adopts a post-quantum output type. Facts checked on 2026-11-08.
 
 | Proposal | What it is | State |
 | --- | --- | --- |
-| **BIP-360, Pay-to-Merkle-Root (P2MR)** (formerly P2TSH / P2QRH) | A new output type: Taproot without the key-path spend. SegWit **version 2**; mainnet addresses start `bc1z`. Requires BIPs 340, 341, 342 | Layer: Consensus (soft fork). Status: **Draft**, Version 0.12.1, in bitcoin/bips. **Not activated** |
+| **BIP-360, Pay-to-Merkle-Root (P2MR)** (formerly P2TSH / P2QRH) | A new output type: Taproot without the key-path spend. SegWit **version 2**; mainnet addresses start `bc1z`. Requires BIPs 340, 341, 342 | Layer: Consensus (soft fork). Status: **Draft**, Version 0.13.0 (2026-12-04: depth-zero script trees execute normally again instead of being anyone-can-spend; output format unchanged), in bitcoin/bips. **Not activated** |
 | **BIP-361, Post Quantum Migration and Legacy Signature Sunset** | A plan to phase out ECDSA/Schnorr spending once a post-quantum output type exists | Status: **Draft** (bitcoin/bips header as observed 2026-11-08); still under discussion |
 | **SHRINCS** (Jonas Nick, Mikhail Kudinov) | A hash-based post-quantum signature scheme. An `OP_CHECKSHRINCS` opcode proposal (May 2026) was demonstrated on Liquid only. The SHRINCS working group posted a first **draft BIP** to the Bitcoin-Dev mailing list on Aug 26, 2026, with a reference implementation; the Q4 2026 goal is community review | Draft BIP; may not have a BIP number or a bitcoin/bips file yet |
 
