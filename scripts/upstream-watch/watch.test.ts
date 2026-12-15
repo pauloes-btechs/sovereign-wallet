@@ -229,9 +229,9 @@ describe('quantum readiness: BIP headers', () => {
     expect(parseBipHeader(BIP361_HEAD)).toMatchObject({ bip: 361, status: 'Draft', version: null });
   });
 
-  it('the committed baseline records BIP-360 as Draft 0.12.1', () => {
+  it('the committed baseline records BIP-360 as Draft 0.13.0', () => {
     const committed = readBaseline();
-    expect(committed.bips['360']).toMatchObject({ file: 'bip-0360.mediawiki', present: true, status: 'Draft', version: '0.12.1' });
+    expect(committed.bips['360']).toMatchObject({ file: 'bip-0360.mediawiki', present: true, status: 'Draft', version: '0.13.0' });
     // Content is tracked by commit: both watched files carry a full commit SHA.
     expect(committed.bips['360'].lastCommitSha).toMatch(/^[0-9a-f]{40}$/);
     expect(committed.bips['361'].lastCommitSha).toMatch(/^[0-9a-f]{40}$/);

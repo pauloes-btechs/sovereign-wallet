@@ -1,13 +1,13 @@
 {
-  "recordedAt": "2026-12-08",
+  "recordedAt": "2026-12-15",
   "bips": {
     "360": {
       "file": "bip-0360.mediawiki",
       "present": true,
       "status": "Draft",
-      "version": "0.12.1",
-      "lastCommitSha": "5fd96e901f0e92c94ed22d6f8e38222384fede09",
-      "lastCommitDate": "2026-12-02T22:19:34Z"
+      "version": "0.13.0",
+      "lastCommitSha": "59520473c15be207f36155a0c83f0351de260436",
+      "lastCommitDate": "2026-12-05T21:21:29Z"
     },
     "361": {
       "file": "bip-0361.mediawiki",
@@ -75,6 +75,18 @@
         "title": "BIP drafts: OP_TX, Extended Primitives, and Reusable Macros",
         "state": "open",
         "url": "https://github.com/bitcoin/bips/pull/2360"
+      },
+      {
+        "number": 2407,
+        "title": "BIP 363: SHRINCS: a hash-based semi-stateful signature scheme",
+        "state": "open",
+        "url": "https://github.com/bitcoin/bips/pull/2407"
+      },
+      {
+        "number": 2409,
+        "title": "BIP PQDESC: Post Quantum Key Derivation, Descriptors and PSBT Fields",
+        "state": "closed",
+        "url": "https://github.com/bitcoin/bips/pull/2409"
       }
     ],
     "bips": []
