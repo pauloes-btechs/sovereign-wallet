@@ -60,7 +60,7 @@ describe('Sheet', () => {
         <Text>Body</Text>
       </Sheet>,
     );
-    fireEvent.keyUp(screen.getByText('Body'), { key: 'Escape' }); // bubbles to document
+    fireEvent.keyDown(screen.getByText('Body'), { key: 'Escape' }); // bubbles to document
     expect(onClose).toHaveBeenCalledTimes(1);
 
     rerender(
@@ -69,7 +69,7 @@ describe('Sheet', () => {
       </Sheet>,
     );
     expect(screen.queryByLabelText('Close')).toBeNull();
-    fireEvent.keyUp(screen.getByText('Body'), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByText('Body'), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
