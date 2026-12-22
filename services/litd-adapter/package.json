@@ -24,16 +24,16 @@
   "devDependencies": {
     "@lightninglabs/lnc-web": "0.3.6-alpha",
     "@sovereign/harness-regtest": "workspace:*",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@types/ws": "^8.18.2",
     "typescript": "^5.7.2",
     "vitest": "^3.0.5",
-    "ws": "^8.23.1"
+    "ws": "^8.23.2"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.14.7",
     "@protobuf-ts/grpc-transport": "^2.11.1",
-    "@scure/btc-signer": "2.4.1",
+    "@scure/btc-signer": "2.5.0",
     "@sovereign/liquidity": "workspace:*",
     "@sovereign/litd-proto": "workspace:*",
     "@sovereign/privacy": "workspace:*",
