@@ -43,7 +43,7 @@ import {
   type LaunchedLitd,
   type LitdConnectionOptions,
 } from '../index.js';
-import { sidecarBinaryPath, sleep } from './helpers.js';
+import { retryWhileWalletSyncing, sidecarBinaryPath, sleep } from './helpers.js';
 
 // The full money-flow suite against a REAL litd sidecar binary on the
 // regtest harness. Regtest only — this file must never target mainnet.
@@ -215,16 +215,30 @@ describe('litd sidecar on the regtest harness', () => {
       )
       .response;
 
+    // LND 0.22 refuses OpenChannel until its wallet has caught up with the
+    // blocks the earlier tests mined. Wait for the wallet at the bitcoind
+    // tip, then retry the open while LND still reports it syncing.
+    const tip = (await getBlockchainInfo()).blocks;
+    await poll(
+      () => client!.getInfo(GetInfoRequest.create({})).response,
+      (i) => i.walletSynced && i.blockHeight >= tip,
+      `wallet synced to the chain tip (${tip})`,
+      120_000,
+    );
+
     // Open a 1M-sat channel; openChannelSync returns the funding ChannelPoint.
-    const fundingPoint = await client!
-      .openChannelSync(
-        OpenChannelRequest.create({
-          nodePubkey: Buffer.from(alice.identityPubkey, 'hex'),
-          localFundingAmount: 1_000_000n,
-          satPerVbyte: 5n,
-        }),
-      )
-      .response;
+    const fundingPoint = await retryWhileWalletSyncing(
+      'open channel to lnd-alice',
+      () =>
+        client!.openChannelSync(
+          OpenChannelRequest.create({
+            nodePubkey: Buffer.from(alice.identityPubkey, 'hex'),
+            localFundingAmount: 1_000_000n,
+            satPerVbyte: 5n,
+          }),
+        ).response,
+      60_000,
+    );
     // lnd returns the funding txid in the `fundingTxidBytes` oneof variant.
     if (fundingPoint.fundingTxid.oneofKind !== 'fundingTxidBytes') {
       throw new Error('openChannelSync returned no fundingTxidBytes');

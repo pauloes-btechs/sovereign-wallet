@@ -62,3 +62,30 @@ export function withDeadline<T>(what: string, work: Promise<T>, ms: number): Pro
     }),
   ]).finally(() => clearTimeout(timer));
 }
+
+/**
+ * LND's refusal to open a channel while its wallet catches up with the chain
+ * (rpcserver canOpenChannel). LND 0.22 checks this through btcwallet's
+ * SyncInfo, which goes briefly unsynced each time a Neutrino node learns of
+ * new blocks — even after GetInfo reported synced_to_chain. The check runs
+ * before any funding, so retrying the open has no side effects.
+ */
+export function isWalletNotSyncedError(err: unknown): boolean {
+  return err instanceof Error && /channels cannot be created before the wallet is fully synced/.test(err.message);
+}
+
+/** Run `open`, retrying only while LND reports its wallet is still syncing; any other error is thrown at once. */
+export async function retryWhileWalletSyncing<T>(what: string, open: () => Promise<T>, timeoutMs: number, intervalMs = 500): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      return await open();
+    } catch (err) {
+      if (!isWalletNotSyncedError(err)) throw err;
+      if (Date.now() >= deadline) {
+        throw new Error(`${what}: wallet still not synced after ${timeoutMs}ms: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      await sleep(intervalMs);
+    }
+  }
+}
