@@ -33,7 +33,7 @@ function fakeWalletKit(publishError = '', publishThrows?: Error): WalletKitRpc &
               expiration: 0n,
               pkScript: new Uint8Array(),
               value: 50_000n,
-              releaseAfterSpendConfs: 0,
+              noExpiry: false,
               confirmedSpendHeight: 0,
             },
           ],

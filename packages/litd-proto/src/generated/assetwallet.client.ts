@@ -84,7 +84,8 @@ export interface IAssetWalletClient {
      * PublishAndLogTransfer accepts a fully committed and signed anchor
      * transaction and publishes it to the Bitcoin network. It also logs the
      * transfer of the given active and passive assets in the database and ships
-     * any outgoing proofs to the counterparties.
+     * any outgoing proofs to the counterparties. If sign_anchor_inputs is set,
+     * tapd first signs the anchor inputs it owns.
      *
      * @generated from protobuf rpc: PublishAndLogTransfer
      */
@@ -245,7 +246,8 @@ export class AssetWalletClient implements IAssetWalletClient, ServiceInfo {
      * PublishAndLogTransfer accepts a fully committed and signed anchor
      * transaction and publishes it to the Bitcoin network. It also logs the
      * transfer of the given active and passive assets in the database and ships
-     * any outgoing proofs to the counterparties.
+     * any outgoing proofs to the counterparties. If sign_anchor_inputs is set,
+     * tapd first signs the anchor inputs it owns.
      *
      * @generated from protobuf rpc: PublishAndLogTransfer
      */

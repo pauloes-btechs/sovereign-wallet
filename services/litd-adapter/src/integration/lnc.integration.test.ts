@@ -60,6 +60,7 @@ import {
   ALICE,
   bitcoinSendTo,
   bootstrapHarness,
+  getBlockchainInfo,
   HARNESS_WALLET_PASSWORD,
   makeLightningClient,
   makeTransport,
@@ -384,6 +385,17 @@ describe('LNC pairing to the user\u2019s own litd', () => {
       const bal = await alice.walletBalance(WalletBalanceRequest.create({})).response;
       if (bal.confirmedBalance < 1_000_000n) throw new Error(`confirmed=${bal.confirmedBalance}`);
       return bal;
+    }, 60_000);
+    // LND 0.22 refuses OpenChannel ("channels cannot be created before the
+    // wallet is fully synced") until the wallet has caught up with the blocks
+    // just mined; a confirmed balance alone does not mean it has.
+    const tip = (await getBlockchainInfo()).blocks;
+    await pollUntil('alice wallet synced to the chain tip', async () => {
+      const info = await alice.getInfo(GetInfoRequest.create({})).response;
+      if (!info.syncedToChain || info.blockHeight < tip) {
+        throw new Error(`synced=${info.syncedToChain} height=${info.blockHeight} tip=${tip}`);
+      }
+      return info;
     }, 60_000);
     await alice.openChannelSync(
       OpenChannelRequest.create({

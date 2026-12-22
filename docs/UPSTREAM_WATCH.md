@@ -47,7 +47,7 @@ pin that doesn't match a signed manifest fails the build.
 ```sh
 node scripts/verify-release.mjs litd     # committed litd pins vs. signed manifest
 node scripts/verify-release.mjs waved    # committed waved pins vs. signed manifest
-node scripts/verify-release.mjs litd --tag=v0.17.11 --write-lock \
+node scripts/verify-release.mjs litd --tag=v0.18.0 --write-lock \
   --bundled="LND …, tapd …, Loop …, Pool …, Faraday …"   # re-pin litd
 node scripts/verify-release.mjs waved --tag=v0.2.1      # print signed waved hashes
 ```
@@ -106,6 +106,11 @@ recorded answer. CI recordings use the docker harness (bitcoind).
 - **litd v0.17.11** (2026-11-16, issue #51; bundles LND v0.21.8-beta, Loop
   v0.35.4-beta, otherwise as v0.17.10): all 13 vendored protos unchanged; every
   check passed. Compatible; pinned 2026-11-17.
+- **litd v0.18.0** (2026-12-18, issue #81; bundles LND v0.22.0-beta, tapd
+  v0.9.0, Loop v0.36.2-beta, Pool v0.7.4-beta, Faraday v0.2.21-alpha): 4
+  breaking WalletKit proto changes (lease lifetime) broke the typecheck, and
+  LND 0.22's "wallet fully synced" guard on channel opens failed the LNC
+  money-flow integration test. Fixed in the bump PR; pinned 2026-12-22.
 - **waved v0.2.1**: all 13 real-daemon lifecycle tests pass. Compatible.
 - **Faraday is unavailable in the bridge on both versions**: on v0.17.8 calls
   fail with `invalid macaroon: verification failed: signature mismatch after

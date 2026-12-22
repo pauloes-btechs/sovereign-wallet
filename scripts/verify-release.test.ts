@@ -124,7 +124,16 @@ describe('real gpg against the committed keys', () => {
     expect(verifySignatureFile('ViktorT-11', VIKTOR, sig10, manifest10, work)).toMatchObject({ ok: true, primary: VIKTOR });
   });
 
-  it('verifies the litd v0.17.11 manifest signature (the current pin)', () => {
+  it('verifies the litd v0.18.0 manifest signature (the current pin)', () => {
+    const v = verifySignatureFile('ViktorT-11', VIKTOR, path.join(fixtures, 'manifest-ViktorT-11-v0.18.0.sig'), path.join(fixtures, 'manifest-v0.18.0.txt'), work);
+    expect(v).toMatchObject({ ok: true, primary: VIKTOR });
+  });
+
+  it('does not accept the v0.17.11 signature for the v0.18.0 manifest', () => {
+    expect(verifySignatureFile('ViktorT-11', VIKTOR, path.join(fixtures, 'manifest-ViktorT-11-v0.17.11.sig'), path.join(fixtures, 'manifest-v0.18.0.txt'), work).ok).toBe(false);
+  });
+
+  it('verifies the litd v0.17.11 manifest signature', () => {
     const v = verifySignatureFile('ViktorT-11', VIKTOR, path.join(fixtures, 'manifest-ViktorT-11-v0.17.11.sig'), path.join(fixtures, 'manifest-v0.17.11.txt'), work);
     expect(v).toMatchObject({ ok: true, primary: VIKTOR });
   });

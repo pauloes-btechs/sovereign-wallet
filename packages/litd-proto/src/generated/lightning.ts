@@ -144,8 +144,14 @@ export interface OnionMessageUpdate {
      */
     onion: Uint8Array;
     /**
+     *
      * reply_path is the blinded path that should be used when replying to a
-     * received message.
+     * received message. The introduction_node field is passed through verbatim
+     * from the wire. It may carry either the 33-byte SEC1 compressed pubkey
+     * form or the 9-byte sciddir form. The sciddir form consists of a 1-byte
+     * direction selector (0x00 or 0x01) followed by an 8-byte short channel ID.
+     * Subscribers that intend to reply resolve the sciddir form against their
+     * local channel graph.
      *
      * @generated from protobuf field: lnrpc.BlindedPath reply_path = 4
      */
@@ -379,7 +385,14 @@ export interface GetTransactionsRequest {
     /**
      *
      * The height from which to list transactions, inclusive. If this value is
-     * greater than end_height, transactions will be read in reverse.
+     * greater than end_height, the wallet reads the blocks in reverse, so
+     * pagination (index_offset/max_transactions) walks the result set starting
+     * from the newest transaction rather than the oldest. For this comparison
+     * an end_height of -1 counts as the chain tip, not as a negative height,
+     * so start_height=0 with end_height=-1 (or an omitted end_height) walks
+     * the result set from the oldest transaction. The ordering of the
+     * transactions within the response is governed by the reverse flag either
+     * way.
      *
      * @generated from protobuf field: int32 start_height = 1
      */
@@ -390,7 +403,9 @@ export interface GetTransactionsRequest {
      * unconfirmed transactions, this value should be set to -1, which will
      * return transactions from start_height until the current chain tip and
      * unconfirmed transactions. If no end_height is provided, the call will
-     * default to this option.
+     * default to this option. A value of -1 is treated as the chain tip when
+     * determining the read direction described for start_height, so it never
+     * causes the blocks to be read in reverse on its own.
      *
      * @generated from protobuf field: int32 end_height = 2
      */
@@ -417,6 +432,28 @@ export interface GetTransactionsRequest {
      * @generated from protobuf field: uint32 max_transactions = 5
      */
     maxTransactions: number;
+    /**
+     *
+     * If set, the transactions will be returned in reverse order, with the
+     * oldest transaction first and unconfirmed transactions last. Otherwise,
+     * the default ordering is used, which lists unconfirmed transactions
+     * first, followed by the most recent confirmed transactions down to the
+     * oldest. Transactions with the same number of confirmations (e.g. several
+     * transactions in the same block, or several unconfirmed transactions)
+     * keep the order produced by the wallet in both modes, so the reverse
+     * ordering is not an exact mirror of the default one for such ties.
+     *
+     * This flag does not affect which transactions are selected: pagination
+     * (index_offset/max_transactions) walks the result set starting from the
+     * oldest transaction (or from the newest when start_height is greater
+     * than end_height), regardless of this flag, so the same page is selected
+     * either way; only the order of the transactions within the response
+     * changes. This flag only applies to GetTransactions and is ignored by
+     * SubscribeTransactions.
+     *
+     * @generated from protobuf field: bool reverse = 6
+     */
+    reverse: boolean;
 }
 /**
  * @generated from protobuf message lnrpc.TransactionDetails
@@ -889,9 +926,7 @@ export interface SendManyRequest {
      */
     satPerVbyte: bigint;
     /**
-     * Deprecated, use sat_per_vbyte.
-     * A manual fee rate set in sat/vbyte that should be used when crafting the
-     * transaction.
+     * Removed, use sat_per_vbyte.
      *
      * @deprecated
      * @generated from protobuf field: int64 sat_per_byte = 5 [deprecated = true]
@@ -965,9 +1000,7 @@ export interface SendCoinsRequest {
      */
     satPerVbyte: bigint;
     /**
-     * Deprecated, use sat_per_vbyte.
-     * A manual fee rate set in sat/vbyte that should be used when crafting the
-     * transaction.
+     * Removed, use sat_per_vbyte.
      *
      * @deprecated
      * @generated from protobuf field: int64 sat_per_byte = 5 [deprecated = true]
@@ -1996,6 +2029,18 @@ export interface Peer {
      * @generated from protobuf field: bytes last_ping_payload = 15
      */
     lastPingPayload: Uint8Array;
+    /**
+     *
+     * Per-peer onion message byte and drop counters, cumulative over the
+     * lifetime of the current peer connection. Counters reset when the peer
+     * reconnects. Populated from the per-peer atomic counters bumped by the
+     * onion message ingress and egress paths (including bytes_sent for
+     * outbound onion messages); drop counts are attributed to the sentinel
+     * error returned by the admission policy.
+     *
+     * @generated from protobuf field: lnrpc.OnionMessageStats onion_message_stats = 16
+     */
+    onionMessageStats?: OnionMessageStats;
 }
 /**
  * @generated from protobuf enum lnrpc.Peer.SyncType
@@ -2029,6 +2074,60 @@ export enum Peer_SyncType {
      * @generated from protobuf enum value: PINNED_SYNC = 3;
      */
     PINNED_SYNC = 3
+}
+/**
+ * @generated from protobuf message lnrpc.OnionMessageStats
+ */
+export interface OnionMessageStats {
+    /**
+     *
+     * The total on-the-wire size of onion messages from this peer that were
+     * admitted past the ingress pipeline.
+     *
+     * @generated from protobuf field: uint64 bytes_recv = 1
+     */
+    bytesRecv: bigint;
+    /**
+     *
+     * The total on-the-wire size of onion messages we sent to this peer.
+     *
+     * @generated from protobuf field: uint64 bytes_sent = 2
+     */
+    bytesSent: bigint;
+    /**
+     *
+     * The count of onion messages from this peer rejected by the per-peer
+     * byte bucket.
+     *
+     * @generated from protobuf field: uint64 dropped_peer = 3
+     */
+    droppedPeer: bigint;
+    /**
+     *
+     * The count of onion messages from this peer rejected by the shared
+     * freebie bucket. Non-zero only for peers with no fully-open channel,
+     * when the freebie slot is enabled.
+     *
+     * @generated from protobuf field: uint64 dropped_freebie = 4
+     */
+    droppedFreebie: bigint;
+    /**
+     *
+     * The count of onion messages from this peer rejected by the global
+     * byte bucket.
+     *
+     * @generated from protobuf field: uint64 dropped_global = 5
+     */
+    droppedGlobal: bigint;
+    /**
+     *
+     * The count of onion messages from this peer rejected by the
+     * channel-presence gate because the peer has no fully-open channel and
+     * neither onion-msg-relay-all nor the freebie slot is enabled.
+     *
+     * @generated from protobuf field: uint64 dropped_no_channel = 6
+     */
+    droppedNoChannel: bigint;
 }
 /**
  * @generated from protobuf message lnrpc.TimestampedError
@@ -2387,15 +2486,17 @@ export interface ChannelCloseUpdate {
      */
     success: boolean;
     /**
-     * The local channel close output. If the local channel balance was dust to
-     * begin with, this output will not be set.
+     * The local channel close output. For RBF closes on plain channels,
+     * a dust balance is omitted. Auxiliary closes may retain the descriptor
+     * to preserve custom channel data.
      *
      * @generated from protobuf field: lnrpc.CloseOutput local_close_output = 3
      */
     localCloseOutput?: CloseOutput;
     /**
-     * The remote channel close output. If the remote channel balance was dust
-     * to begin with, this output will not be set.
+     * The remote channel close output. For RBF closes on plain channels,
+     * a dust balance is omitted. Auxiliary closes may retain the descriptor
+     * to preserve custom channel data.
      *
      * @generated from protobuf field: lnrpc.CloseOutput remote_close_output = 4
      */
@@ -2435,9 +2536,7 @@ export interface CloseChannelRequest {
      */
     targetConf: number;
     /**
-     * Deprecated, use sat_per_vbyte.
-     * A manual fee rate set in sat/vbyte that should be used when crafting the
-     * closure transaction.
+     * Removed, use sat_per_vbyte.
      *
      * @deprecated
      * @generated from protobuf field: int64 sat_per_byte = 4 [deprecated = true]
@@ -2700,9 +2799,9 @@ export interface BatchOpenChannel {
      * both peers' supported features; the selected type is always sent
      * explicitly.
      *
-     * LEGACY is rejected: lnd no longer opens or accepts channels of that
-     * type. Note that an empty channel type on the wire requests it too, so
-     * there is no way to ask for it at all.
+     * LEGACY and STATIC_REMOTE_KEY are rejected: lnd no longer opens or accepts
+     * channels of those types. An empty channel type on the wire requests LEGACY,
+     * so there is no way to ask for either type.
      *
      * @generated from protobuf field: lnrpc.CommitmentType commitment_type = 9
      */
@@ -2858,9 +2957,7 @@ export interface OpenChannelRequest {
      */
     targetConf: number;
     /**
-     * Deprecated, use sat_per_vbyte.
-     * A manual fee rate set in sat/vbyte that should be used when crafting the
-     * funding transaction.
+     * Removed, use sat_per_vbyte.
      *
      * @deprecated
      * @generated from protobuf field: int64 sat_per_byte = 7 [deprecated = true]
@@ -2956,9 +3053,9 @@ export interface OpenChannelRequest {
      * both peers' supported features; the selected type is always sent
      * explicitly.
      *
-     * LEGACY is rejected: lnd no longer opens or accepts channels of that
-     * type. Note that an empty channel type on the wire requests it too, so
-     * there is no way to ask for it at all.
+     * LEGACY and STATIC_REMOTE_KEY are rejected: lnd no longer opens or accepts
+     * channels of those types. An empty channel type on the wire requests LEGACY,
+     * so there is no way to ask for either type.
      *
      * @generated from protobuf field: lnrpc.CommitmentType commitment_type = 18
      */
@@ -3912,6 +4009,11 @@ export interface ChannelEventUpdate {
     } | {
         oneofKind: "channelFundingTimeout";
         /**
+         *
+         * Emitted when a pending responder channel is canceled before opening,
+         * either because its funding transaction did not confirm in time or
+         * because the confirmed funding transaction failed validation.
+         *
          * @generated from protobuf field: lnrpc.ChannelPoint channel_funding_timeout = 8
          */
         channelFundingTimeout: ChannelPoint;
@@ -3958,6 +4060,11 @@ export enum ChannelEventUpdate_UpdateType {
      */
     FULLY_RESOLVED_CHANNEL = 5,
     /**
+     *
+     * Emitted when a pending responder channel is canceled before opening,
+     * either because its funding transaction did not confirm in time or
+     * because the confirmed funding transaction failed validation.
+     *
      * @generated from protobuf enum value: CHANNEL_FUNDING_TIMEOUT = 6;
      */
     CHANNEL_FUNDING_TIMEOUT = 6,
@@ -4618,6 +4725,14 @@ export interface Route {
      * @generated from protobuf field: bytes custom_channel_data = 8
      */
     customChannelData: Uint8Array;
+    /**
+     *
+     * The source node from whose perspective the route was built. Defaults to
+     * the node's own public key.
+     *
+     * @generated from protobuf field: string source_pub_key = 9
+     */
+    sourcePubKey: string;
 }
 /**
  * @generated from protobuf message lnrpc.NodeInfoRequest
@@ -5554,12 +5669,13 @@ export interface Invoice {
     amtPaid: bigint;
     /**
      *
-     * The amount that was accepted for this invoice, in satoshis. This will ONLY
-     * be set if this invoice has been settled or accepted. We provide this field
-     * as if the invoice was created with a zero value, then we need to record what
-     * amount was ultimately accepted. Additionally, it's possible that the sender
-     * paid MORE that was specified in the original invoice. So we'll record that
-     * here as well.
+     * The amount accepted for this invoice, in satoshis. It can differ from the
+     * requested amount, including for zero-value invoices and overpayments.
+     * For ordinary invoices this aggregate can include accepted or PENDING_SETTLE
+     * HTLCs. Even a SETTLED parent can contain a later pending duplicate HTLC.
+     * Credit only the successful value of the relevant SETTLED HTLCs, rather than
+     * the requested amount or this aggregate alone. AMP retains its existing
+     * release-time accounting semantics.
      * Note: Output only, don't specify for creating an invoice.
      *
      * @generated from protobuf field: int64 amt_paid_sat = 19
@@ -5567,12 +5683,10 @@ export interface Invoice {
     amtPaidSat: bigint;
     /**
      *
-     * The amount that was accepted for this invoice, in millisatoshis. This will
-     * ONLY be set if this invoice has been settled or accepted. We provide this
-     * field as if the invoice was created with a zero value, then we need to
-     * record what amount was ultimately accepted. Additionally, it's possible that
-     * the sender paid MORE that was specified in the original invoice. So we'll
-     * record that here as well.
+     * The amount accepted for this invoice, in millisatoshis. It has the same
+     * pending-value and retained-funds semantics as amt_paid_sat. For ordinary
+     * invoices, use the amounts and states of the relevant finalized successful
+     * HTLCs before crediting, including when the parent already reports SETTLED.
      * Note: Output only, don't specify for creating an invoice.
      *
      * @generated from protobuf field: int64 amt_paid_msat = 20
@@ -5663,6 +5777,39 @@ export interface Invoice {
      * @generated from protobuf field: lnrpc.BlindedPathConfig blinded_path_config = 30
      */
     blindedPathConfig?: BlindedPathConfig;
+    /**
+     *
+     * Whether lnd committed to releasing the preimage for this ordinary invoice,
+     * including when collection later failed. This is derived from the invoice
+     * and HTLC states, not from whether lnd knows the preimage. It does not prove
+     * the payer received the preimage, and false does not guarantee the secret
+     * is unknown elsewhere. Clients must not infer preimage privacy from
+     * CANCELED alone when refunding a counterpart payment or reusing a hash.
+     * This field is not supported for AMP invoices and is false for them.
+     * Note: Output only, don't specify for creating an invoice.
+     *
+     * @generated from protobuf field: bool preimage_released = 31
+     */
+    preimageReleased: boolean;
+    /**
+     *
+     * BOLT 12-specific invoice context, set only for an invoice that the
+     * node made with the BOLT 12 offer protocol. A client checks that it is
+     * set to find a BOLT 12 invoice. Contains offer identity, payer identity,
+     * and negotiation parameters that have no BOLT 11 equivalent. Old callers
+     * can safely ignore this field.
+     *
+     * The node stores a received BOLT 12 invoice when its HTLC set completes,
+     * and it does not keep the signed lni1... invoice. So payment_request is
+     * empty, and no RPC returns the lni1... invoice. SubscribeInvoices sends
+     * the Open event when the node stores the invoice, and the Settled event
+     * when its HTLCs are final. The node stores an unpaid invoice only when
+     * CancelInvoice cancels it.
+     * Note: Output only, don't specify for creating an invoice.
+     *
+     * @generated from protobuf field: lnrpc.OfferInvoiceDetail bolt12_detail = 32
+     */
+    bolt12Detail?: OfferInvoiceDetail;
 }
 /**
  * @generated from protobuf enum lnrpc.Invoice.InvoiceState
@@ -5673,17 +5820,76 @@ export enum Invoice_InvoiceState {
      */
     OPEN = 0,
     /**
+     *
+     * An ordinary invoice collected every released payment HTLC. A later
+     * duplicate HTLC can still be pending or fail while the parent stays
+     * SETTLED. Check the relevant finalized successful HTLC amounts before
+     * crediting. AMP retains its existing set-level settlement semantics;
+     * this state does not add an AMP-finality guarantee.
+     *
      * @generated from protobuf enum value: SETTLED = 1;
      */
     SETTLED = 1,
     /**
+     *
+     * The invoice was canceled, possibly after releasing its preimage if
+     * collection failed. For ordinary invoices, check preimage_released;
+     * CANCELED alone does not mean the secret was never released. The amount
+     * actually collected is retained; cancellation does not refund successful
+     * HTLCs.
+     *
      * @generated from protobuf enum value: CANCELED = 2;
      */
     CANCELED = 2,
     /**
      * @generated from protobuf enum value: ACCEPTED = 3;
      */
-    ACCEPTED = 3
+    ACCEPTED = 3,
+    /**
+     *
+     * An ordinary invoice released its preimage, but at least one HTLC still
+     * awaits its final outcome. The payer may reclaim a pending HTLC on
+     * chain, so its value must not yet be credited. Once every outcome is
+     * known the invoice becomes SETTLED only if every released payment HTLC
+     * succeeded. Otherwise it becomes CANCELED and retains the amount
+     * collected from successful HTLCs. AMP invoices do not enter this state.
+     *
+     * @generated from protobuf enum value: PENDING_SETTLE = 4;
+     */
+    PENDING_SETTLE = 4
+}
+/**
+ * @generated from protobuf message lnrpc.OfferInvoiceDetail
+ */
+export interface OfferInvoiceDetail {
+    /**
+     * The 32-byte hash of the offer this invoice answers.
+     *
+     * @generated from protobuf field: bytes offer_hash = 1
+     */
+    offerHash: Uint8Array;
+    /**
+     * The 33-byte compressed ephemeral payer pubkey from the invoice
+     * request (invreq_payer_id, TLV type 88).
+     *
+     * @generated from protobuf field: bytes invreq_payer_id = 2
+     */
+    invreqPayerId: Uint8Array;
+    /**
+     * The number of items requested (invreq_quantity, TLV type 86). Zero
+     * if the offer does not support a quantity.
+     *
+     * @generated from protobuf field: uint64 quantity = 3
+     */
+    quantity: bigint;
+    /**
+     * The note of the payer from the invoice request (invreq_payer_note,
+     * TLV type 89), cut to at most 64 bytes. Bytes that are not valid
+     * UTF-8 are replaced with U+FFFD.
+     *
+     * @generated from protobuf field: string payer_note = 4
+     */
+    payerNote: string;
 }
 /**
  * @generated from protobuf message lnrpc.BlindedPathConfig
@@ -6498,60 +6704,103 @@ export interface PayReqString {
  */
 export interface PayReq {
     /**
+     * The hex-encoded compressed public key of the payment request signer. For
+     * non-blinded payment requests, this is the payee's node public key.
+     *
      * @generated from protobuf field: string destination = 1
      */
     destination: string;
     /**
+     * The hex-encoded payment hash (BOLT-11 `p` field).
+     *
      * @generated from protobuf field: string payment_hash = 2
      */
     paymentHash: string;
     /**
+     * The amount in satoshis. 0 if the payment request does not specify an
+     * amount. Any millisatoshi remainder is truncated; see `num_msat` for the
+     * exact value.
+     *
      * @generated from protobuf field: int64 num_satoshis = 3
      */
     numSatoshis: bigint;
     /**
+     * The creation time of the payment request as a Unix timestamp (seconds).
+     *
      * @generated from protobuf field: int64 timestamp = 4
      */
     timestamp: bigint;
     /**
+     * The expiry duration in seconds relative to the `timestamp` field. If
+     * the payment request omits the BOLT-11 `x` expiry field, the BOLT-11
+     * default of 3600 seconds is returned.
+     *
      * @generated from protobuf field: int64 expiry = 5
      */
     expiry: bigint;
     /**
+     * The description (memo) of the payment (BOLT-11 `d` field). Empty if the
+     * payment request carries a description hash instead.
+     *
      * @generated from protobuf field: string description = 6
      */
     description: string;
     /**
+     * The hex-encoded SHA-256 hash of the payment description (BOLT-11 `h`
+     * field). Empty if not present.
+     *
      * @generated from protobuf field: string description_hash = 7
      */
     descriptionHash: string;
     /**
+     * The on-chain fallback address (BOLT-11 `f` field), encoded for the active
+     * network. Empty if not present.
+     *
      * @generated from protobuf field: string fallback_addr = 8
      */
     fallbackAddr: string;
     /**
+     * The minimum CLTV expiry delta for the final hop (BOLT-11 `c` field). If
+     * the payment request omits it, `zpay32.DefaultAssumedFinalCLTVDelta` is
+     * returned. This field is ignored for blinded payment paths.
+     *
      * @generated from protobuf field: int64 cltv_expiry = 9
      */
     cltvExpiry: bigint;
     /**
+     * Route hints that can each be individually used to assist in reaching the
+     * payment request's destination (BOLT-11 `r` field).
+     *
      * @generated from protobuf field: repeated lnrpc.RouteHint route_hints = 10
      */
     routeHints: RouteHint[];
     /**
+     * The payment address, also known as the payment secret (BOLT-11 `s`
+     * field). This value is used in MPP payments and required by newer payment
+     * requests. It is 32 zero bytes if not present. When using REST, this field
+     * is base64 encoded.
+     *
      * @generated from protobuf field: bytes payment_addr = 11
      */
     paymentAddr: Uint8Array;
     /**
+     * The amount in millisatoshis. 0 if the payment request does not specify an
+     * amount.
+     *
      * @generated from protobuf field: int64 num_msat = 12
      */
     numMsat: bigint;
     /**
+     * The feature bits advertised in the payment request (BOLT-11 `9` field).
+     *
      * @generated from protobuf field: map<uint32, lnrpc.Feature> features = 13
      */
     features: {
         [key: number]: Feature;
     };
     /**
+     * The blinded payment paths included in the payment request, if any.
+     *
      * @generated from protobuf field: repeated lnrpc.BlindedPaymentPath blinded_paths = 14
      */
     blindedPaths: BlindedPaymentPath[];
@@ -6681,6 +6930,30 @@ export interface InboundFee {
     feeRatePpm: number;
 }
 /**
+ * @generated from protobuf message lnrpc.PartialPolicyUpdate
+ */
+export interface PartialPolicyUpdate {
+    /**
+     * If true, base_fee_msat is applied.
+     *
+     * @generated from protobuf field: bool base_fee_msat = 1
+     */
+    baseFeeMsat: boolean;
+    /**
+     * If true, fee_rate or fee_rate_ppm is applied. If both are zero, the fee
+     * rate is set to zero.
+     *
+     * @generated from protobuf field: bool fee_rate = 2
+     */
+    feeRate: boolean;
+    /**
+     * If true, time_lock_delta is applied.
+     *
+     * @generated from protobuf field: bool time_lock_delta = 3
+     */
+    timeLockDelta: boolean;
+}
+/**
  * @generated from protobuf message lnrpc.PolicyUpdateRequest
  */
 export interface PolicyUpdateRequest {
@@ -6770,6 +7043,17 @@ export interface PolicyUpdateRequest {
      * @generated from protobuf field: bool create_missing_edge = 11
      */
     createMissingEdge: boolean;
+    /**
+     * If set, base_fee_msat, fee_rate/fee_rate_ppm and time_lock_delta are only
+     * applied if marked in this message. An unmarked field keeps its current
+     * value and must be left at zero. inbound_fee and the HTLC limits are not
+     * affected. With create_missing_edge, a recreated edge has no current
+     * value, so an unmarked field takes the default policy. If unset, the
+     * three fields are always applied, with unset values treated as zero.
+     *
+     * @generated from protobuf field: lnrpc.PartialPolicyUpdate partial_update = 12
+     */
+    partialUpdate?: PartialPolicyUpdate;
 }
 /**
  * @generated from protobuf message lnrpc.FailedUpdate
@@ -8088,10 +8372,11 @@ export enum CommitmentType {
     LEGACY = 1,
     /**
      *
-     * A channel that uses the modern commitment format where the key in the
-     * output of the remote party does not change each state. This makes back
-     * up and recovery easier as when the channel is closed, the funds go
-     * directly to that key.
+     * A channel that uses the commitment format where the key in the output of
+     * the remote party does not change each state.
+     *
+     * This value is only reported for channels that already exist. It is rejected
+     * as an input because lnd no longer opens or accepts channels of this type.
      *
      * @generated from protobuf enum value: STATIC_REMOTE_KEY = 2;
      */
@@ -8307,13 +8592,33 @@ export enum InvoiceHTLCState {
      */
     ACCEPTED = 0,
     /**
+     *
+     * An ordinary HTLC settled irrevocably. AMP retains its existing
+     * preimage-release settlement semantics.
+     *
      * @generated from protobuf enum value: SETTLED = 1;
      */
     SETTLED = 1,
     /**
      * @generated from protobuf enum value: CANCELED = 2;
      */
-    CANCELED = 2
+    CANCELED = 2,
+    /**
+     *
+     * An ordinary HTLC released its preimage but its outcome is not final yet.
+     * It becomes SETTLED on final success or FAILED if the payer reclaims it.
+     *
+     * @generated from protobuf enum value: PENDING_SETTLE = 3;
+     */
+    PENDING_SETTLE = 3,
+    /**
+     *
+     * An ordinary HTLC whose preimage was released but was not collected. This
+     * differs from CANCELED, which failed before preimage release.
+     *
+     * @generated from protobuf enum value: FAILED = 4;
+     */
+    FAILED = 4
 }
 /**
  * @generated from protobuf enum lnrpc.PaymentFailureReason
@@ -9396,7 +9701,8 @@ class GetTransactionsRequest$Type extends MessageType<GetTransactionsRequest> {
             { no: 2, name: "end_height", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
             { no: 3, name: "account", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "index_offset", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
-            { no: 5, name: "max_transactions", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+            { no: 5, name: "max_transactions", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 6, name: "reverse", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     create(value?: PartialMessage<GetTransactionsRequest>): GetTransactionsRequest {
@@ -9406,6 +9712,7 @@ class GetTransactionsRequest$Type extends MessageType<GetTransactionsRequest> {
         message.account = "";
         message.indexOffset = 0;
         message.maxTransactions = 0;
+        message.reverse = false;
         if (value !== undefined)
             reflectionMergePartial<GetTransactionsRequest>(this, message, value);
         return message;
@@ -9429,6 +9736,9 @@ class GetTransactionsRequest$Type extends MessageType<GetTransactionsRequest> {
                     break;
                 case /* uint32 max_transactions */ 5:
                     message.maxTransactions = reader.uint32();
+                    break;
+                case /* bool reverse */ 6:
+                    message.reverse = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -9457,6 +9767,9 @@ class GetTransactionsRequest$Type extends MessageType<GetTransactionsRequest> {
         /* uint32 max_transactions = 5; */
         if (message.maxTransactions !== 0)
             writer.tag(5, WireType.Varint).uint32(message.maxTransactions);
+        /* bool reverse = 6; */
+        if (message.reverse !== false)
+            writer.tag(6, WireType.Varint).bool(message.reverse);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -12493,7 +12806,8 @@ class Peer$Type extends MessageType<Peer> {
             { no: 12, name: "errors", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => TimestampedError },
             { no: 13, name: "flap_count", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
             { no: 14, name: "last_flap_ns", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ },
-            { no: 15, name: "last_ping_payload", kind: "scalar", T: 12 /*ScalarType.BYTES*/ }
+            { no: 15, name: "last_ping_payload", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 16, name: "onion_message_stats", kind: "message", T: () => OnionMessageStats }
         ]);
     }
     create(value?: PartialMessage<Peer>): Peer {
@@ -12562,6 +12876,9 @@ class Peer$Type extends MessageType<Peer> {
                     break;
                 case /* bytes last_ping_payload */ 15:
                     message.lastPingPayload = reader.bytes();
+                    break;
+                case /* lnrpc.OnionMessageStats onion_message_stats */ 16:
+                    message.onionMessageStats = OnionMessageStats.internalBinaryRead(reader, reader.uint32(), options, message.onionMessageStats);
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -12637,6 +12954,9 @@ class Peer$Type extends MessageType<Peer> {
         /* bytes last_ping_payload = 15; */
         if (message.lastPingPayload.length)
             writer.tag(15, WireType.LengthDelimited).bytes(message.lastPingPayload);
+        /* lnrpc.OnionMessageStats onion_message_stats = 16; */
+        if (message.onionMessageStats)
+            OnionMessageStats.internalBinaryWrite(message.onionMessageStats, writer.tag(16, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -12647,6 +12967,93 @@ class Peer$Type extends MessageType<Peer> {
  * @generated MessageType for protobuf message lnrpc.Peer
  */
 export const Peer = new Peer$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class OnionMessageStats$Type extends MessageType<OnionMessageStats> {
+    constructor() {
+        super("lnrpc.OnionMessageStats", [
+            { no: 1, name: "bytes_recv", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ },
+            { no: 2, name: "bytes_sent", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ },
+            { no: 3, name: "dropped_peer", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ },
+            { no: 4, name: "dropped_freebie", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ },
+            { no: 5, name: "dropped_global", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ },
+            { no: 6, name: "dropped_no_channel", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ }
+        ]);
+    }
+    create(value?: PartialMessage<OnionMessageStats>): OnionMessageStats {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.bytesRecv = 0n;
+        message.bytesSent = 0n;
+        message.droppedPeer = 0n;
+        message.droppedFreebie = 0n;
+        message.droppedGlobal = 0n;
+        message.droppedNoChannel = 0n;
+        if (value !== undefined)
+            reflectionMergePartial<OnionMessageStats>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: OnionMessageStats): OnionMessageStats {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* uint64 bytes_recv */ 1:
+                    message.bytesRecv = reader.uint64().toBigInt();
+                    break;
+                case /* uint64 bytes_sent */ 2:
+                    message.bytesSent = reader.uint64().toBigInt();
+                    break;
+                case /* uint64 dropped_peer */ 3:
+                    message.droppedPeer = reader.uint64().toBigInt();
+                    break;
+                case /* uint64 dropped_freebie */ 4:
+                    message.droppedFreebie = reader.uint64().toBigInt();
+                    break;
+                case /* uint64 dropped_global */ 5:
+                    message.droppedGlobal = reader.uint64().toBigInt();
+                    break;
+                case /* uint64 dropped_no_channel */ 6:
+                    message.droppedNoChannel = reader.uint64().toBigInt();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: OnionMessageStats, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* uint64 bytes_recv = 1; */
+        if (message.bytesRecv !== 0n)
+            writer.tag(1, WireType.Varint).uint64(message.bytesRecv);
+        /* uint64 bytes_sent = 2; */
+        if (message.bytesSent !== 0n)
+            writer.tag(2, WireType.Varint).uint64(message.bytesSent);
+        /* uint64 dropped_peer = 3; */
+        if (message.droppedPeer !== 0n)
+            writer.tag(3, WireType.Varint).uint64(message.droppedPeer);
+        /* uint64 dropped_freebie = 4; */
+        if (message.droppedFreebie !== 0n)
+            writer.tag(4, WireType.Varint).uint64(message.droppedFreebie);
+        /* uint64 dropped_global = 5; */
+        if (message.droppedGlobal !== 0n)
+            writer.tag(5, WireType.Varint).uint64(message.droppedGlobal);
+        /* uint64 dropped_no_channel = 6; */
+        if (message.droppedNoChannel !== 0n)
+            writer.tag(6, WireType.Varint).uint64(message.droppedNoChannel);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message lnrpc.OnionMessageStats
+ */
+export const OnionMessageStats = new OnionMessageStats$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class TimestampedError$Type extends MessageType<TimestampedError> {
     constructor() {
@@ -17390,7 +17797,8 @@ class Route$Type extends MessageType<Route> {
             { no: 5, name: "total_fees_msat", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ },
             { no: 6, name: "total_amt_msat", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ },
             { no: 7, name: "first_hop_amount_msat", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ },
-            { no: 8, name: "custom_channel_data", kind: "scalar", T: 12 /*ScalarType.BYTES*/ }
+            { no: 8, name: "custom_channel_data", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 9, name: "source_pub_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     create(value?: PartialMessage<Route>): Route {
@@ -17403,6 +17811,7 @@ class Route$Type extends MessageType<Route> {
         message.totalAmtMsat = 0n;
         message.firstHopAmountMsat = 0n;
         message.customChannelData = new Uint8Array(0);
+        message.sourcePubKey = "";
         if (value !== undefined)
             reflectionMergePartial<Route>(this, message, value);
         return message;
@@ -17435,6 +17844,9 @@ class Route$Type extends MessageType<Route> {
                     break;
                 case /* bytes custom_channel_data */ 8:
                     message.customChannelData = reader.bytes();
+                    break;
+                case /* string source_pub_key */ 9:
+                    message.sourcePubKey = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -17472,6 +17884,9 @@ class Route$Type extends MessageType<Route> {
         /* bytes custom_channel_data = 8; */
         if (message.customChannelData.length)
             writer.tag(8, WireType.LengthDelimited).bytes(message.customChannelData);
+        /* string source_pub_key = 9; */
+        if (message.sourcePubKey !== "")
+            writer.tag(9, WireType.LengthDelimited).string(message.sourcePubKey);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -19606,7 +20021,9 @@ class Invoice$Type extends MessageType<Invoice> {
             { no: 27, name: "is_amp", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 28, name: "amp_invoice_state", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "message", T: () => AMPInvoiceState } },
             { no: 29, name: "is_blinded", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
-            { no: 30, name: "blinded_path_config", kind: "message", T: () => BlindedPathConfig }
+            { no: 30, name: "blinded_path_config", kind: "message", T: () => BlindedPathConfig },
+            { no: 31, name: "preimage_released", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 32, name: "bolt12_detail", kind: "message", T: () => OfferInvoiceDetail }
         ]);
     }
     create(value?: PartialMessage<Invoice>): Invoice {
@@ -19639,6 +20056,7 @@ class Invoice$Type extends MessageType<Invoice> {
         message.isAmp = false;
         message.ampInvoiceState = {};
         message.isBlinded = false;
+        message.preimageReleased = false;
         if (value !== undefined)
             reflectionMergePartial<Invoice>(this, message, value);
         return message;
@@ -19734,6 +20152,12 @@ class Invoice$Type extends MessageType<Invoice> {
                     break;
                 case /* lnrpc.BlindedPathConfig blinded_path_config */ 30:
                     message.blindedPathConfig = BlindedPathConfig.internalBinaryRead(reader, reader.uint32(), options, message.blindedPathConfig);
+                    break;
+                case /* bool preimage_released */ 31:
+                    message.preimageReleased = reader.bool();
+                    break;
+                case /* lnrpc.OfferInvoiceDetail bolt12_detail */ 32:
+                    message.bolt12Detail = OfferInvoiceDetail.internalBinaryRead(reader, reader.uint32(), options, message.bolt12Detail);
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -19874,6 +20298,12 @@ class Invoice$Type extends MessageType<Invoice> {
         /* lnrpc.BlindedPathConfig blinded_path_config = 30; */
         if (message.blindedPathConfig)
             BlindedPathConfig.internalBinaryWrite(message.blindedPathConfig, writer.tag(30, WireType.LengthDelimited).fork(), options).join();
+        /* bool preimage_released = 31; */
+        if (message.preimageReleased !== false)
+            writer.tag(31, WireType.Varint).bool(message.preimageReleased);
+        /* lnrpc.OfferInvoiceDetail bolt12_detail = 32; */
+        if (message.bolt12Detail)
+            OfferInvoiceDetail.internalBinaryWrite(message.bolt12Detail, writer.tag(32, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -19884,6 +20314,77 @@ class Invoice$Type extends MessageType<Invoice> {
  * @generated MessageType for protobuf message lnrpc.Invoice
  */
 export const Invoice = new Invoice$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class OfferInvoiceDetail$Type extends MessageType<OfferInvoiceDetail> {
+    constructor() {
+        super("lnrpc.OfferInvoiceDetail", [
+            { no: 1, name: "offer_hash", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 2, name: "invreq_payer_id", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 3, name: "quantity", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ },
+            { no: 4, name: "payer_note", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<OfferInvoiceDetail>): OfferInvoiceDetail {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.offerHash = new Uint8Array(0);
+        message.invreqPayerId = new Uint8Array(0);
+        message.quantity = 0n;
+        message.payerNote = "";
+        if (value !== undefined)
+            reflectionMergePartial<OfferInvoiceDetail>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: OfferInvoiceDetail): OfferInvoiceDetail {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* bytes offer_hash */ 1:
+                    message.offerHash = reader.bytes();
+                    break;
+                case /* bytes invreq_payer_id */ 2:
+                    message.invreqPayerId = reader.bytes();
+                    break;
+                case /* uint64 quantity */ 3:
+                    message.quantity = reader.uint64().toBigInt();
+                    break;
+                case /* string payer_note */ 4:
+                    message.payerNote = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: OfferInvoiceDetail, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* bytes offer_hash = 1; */
+        if (message.offerHash.length)
+            writer.tag(1, WireType.LengthDelimited).bytes(message.offerHash);
+        /* bytes invreq_payer_id = 2; */
+        if (message.invreqPayerId.length)
+            writer.tag(2, WireType.LengthDelimited).bytes(message.invreqPayerId);
+        /* uint64 quantity = 3; */
+        if (message.quantity !== 0n)
+            writer.tag(3, WireType.Varint).uint64(message.quantity);
+        /* string payer_note = 4; */
+        if (message.payerNote !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.payerNote);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message lnrpc.OfferInvoiceDetail
+ */
+export const OfferInvoiceDetail = new OfferInvoiceDetail$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class BlindedPathConfig$Type extends MessageType<BlindedPathConfig> {
     constructor() {
@@ -22036,6 +22537,69 @@ class InboundFee$Type extends MessageType<InboundFee> {
  */
 export const InboundFee = new InboundFee$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class PartialPolicyUpdate$Type extends MessageType<PartialPolicyUpdate> {
+    constructor() {
+        super("lnrpc.PartialPolicyUpdate", [
+            { no: 1, name: "base_fee_msat", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 2, name: "fee_rate", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 3, name: "time_lock_delta", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+        ]);
+    }
+    create(value?: PartialMessage<PartialPolicyUpdate>): PartialPolicyUpdate {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.baseFeeMsat = false;
+        message.feeRate = false;
+        message.timeLockDelta = false;
+        if (value !== undefined)
+            reflectionMergePartial<PartialPolicyUpdate>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PartialPolicyUpdate): PartialPolicyUpdate {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* bool base_fee_msat */ 1:
+                    message.baseFeeMsat = reader.bool();
+                    break;
+                case /* bool fee_rate */ 2:
+                    message.feeRate = reader.bool();
+                    break;
+                case /* bool time_lock_delta */ 3:
+                    message.timeLockDelta = reader.bool();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: PartialPolicyUpdate, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* bool base_fee_msat = 1; */
+        if (message.baseFeeMsat !== false)
+            writer.tag(1, WireType.Varint).bool(message.baseFeeMsat);
+        /* bool fee_rate = 2; */
+        if (message.feeRate !== false)
+            writer.tag(2, WireType.Varint).bool(message.feeRate);
+        /* bool time_lock_delta = 3; */
+        if (message.timeLockDelta !== false)
+            writer.tag(3, WireType.Varint).bool(message.timeLockDelta);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message lnrpc.PartialPolicyUpdate
+ */
+export const PartialPolicyUpdate = new PartialPolicyUpdate$Type();
+// @generated message type with reflection information, may provide speed optimized methods
 class PolicyUpdateRequest$Type extends MessageType<PolicyUpdateRequest> {
     constructor() {
         super("lnrpc.PolicyUpdateRequest", [
@@ -22049,7 +22613,8 @@ class PolicyUpdateRequest$Type extends MessageType<PolicyUpdateRequest> {
             { no: 7, name: "min_htlc_msat", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ },
             { no: 8, name: "min_htlc_msat_specified", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 10, name: "inbound_fee", kind: "message", T: () => InboundFee },
-            { no: 11, name: "create_missing_edge", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+            { no: 11, name: "create_missing_edge", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 12, name: "partial_update", kind: "message", T: () => PartialPolicyUpdate }
         ]);
     }
     create(value?: PartialMessage<PolicyUpdateRequest>): PolicyUpdateRequest {
@@ -22111,6 +22676,9 @@ class PolicyUpdateRequest$Type extends MessageType<PolicyUpdateRequest> {
                 case /* bool create_missing_edge */ 11:
                     message.createMissingEdge = reader.bool();
                     break;
+                case /* lnrpc.PartialPolicyUpdate partial_update */ 12:
+                    message.partialUpdate = PartialPolicyUpdate.internalBinaryRead(reader, reader.uint32(), options, message.partialUpdate);
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -22156,6 +22724,9 @@ class PolicyUpdateRequest$Type extends MessageType<PolicyUpdateRequest> {
         /* bool create_missing_edge = 11; */
         if (message.createMissingEdge !== false)
             writer.tag(11, WireType.Varint).bool(message.createMissingEdge);
+        /* lnrpc.PartialPolicyUpdate partial_update = 12; */
+        if (message.partialUpdate)
+            PartialPolicyUpdate.internalBinaryWrite(message.partialUpdate, writer.tag(12, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

@@ -500,7 +500,9 @@ export interface ILightningClient {
     /**
      * lncli: `deletecanceledinvoice`
      * DeleteCanceledInvoice removes a canceled invoice from the database. If the
-     * invoice is not in the canceled state, an error will be returned.
+     * invoice is not in the canceled state, an error will be returned. Ordinary
+     * invoices whose preimage was released cannot be deleted, even if no funds
+     * were collected, so their release history is retained.
      *
      * @generated from protobuf rpc: DeleteCanceledInvoice
      */
@@ -1296,7 +1298,9 @@ export class LightningClient implements ILightningClient, ServiceInfo {
     /**
      * lncli: `deletecanceledinvoice`
      * DeleteCanceledInvoice removes a canceled invoice from the database. If the
-     * invoice is not in the canceled state, an error will be returned.
+     * invoice is not in the canceled state, an error will be returned. Ordinary
+     * invoices whose preimage was released cannot be deleted, even if no funds
+     * were collected, so their release history is retained.
      *
      * @generated from protobuf rpc: DeleteCanceledInvoice
      */

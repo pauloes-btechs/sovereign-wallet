@@ -1727,11 +1727,22 @@ export interface SuggestSwapsResponse {
     /**
      *
      * Disqualified contains the set of channels that swaps are not recommended
-     * for.
+     * for. When easy autoloop is enabled, it holds the channels that easy
+     * autoloop skipped before the one that it would swap from, or each channel
+     * that it checked when it would not swap from any, with the reason that each
+     * was skipped. Channels with custom channel data are not checked.
      *
      * @generated from protobuf field: repeated looprpc.Disqualified disqualified = 2
      */
     disqualified: Disqualified[];
+    /**
+     *
+     * The reason that easy autoloop does not suggest a swap. This is only set
+     * when easy autoloop is enabled and no swap is suggested.
+     *
+     * @generated from protobuf field: looprpc.AutoReason easy_autoloop_reason = 5
+     */
+    easyAutoloopReason: AutoReason;
 }
 /**
  * @generated from protobuf message looprpc.AbandonSwapRequest
@@ -2012,25 +2023,75 @@ export interface NewStaticAddressRequest {
      * @generated from protobuf field: bytes client_key = 1
      */
     clientKey: Uint8Array;
+    /**
+     *
+     * An optional label for this static address. Empty string means no label.
+     *
+     * @generated from protobuf field: string label = 3
+     */
+    label: string;
 }
 /**
  * @generated from protobuf message looprpc.NewStaticAddressResponse
  */
 export interface NewStaticAddressResponse {
     /**
-     *
-     * The taproot static address.
+     * The newly derived taproot static address.
      *
      * @generated from protobuf field: string address = 1
      */
     address: string;
     /**
-     *
-     * The CSV expiry of the static address.
+     * The CSV expiry of the static address in blocks.
      *
      * @generated from protobuf field: uint32 expiry = 2
      */
     expiry: number;
+    /**
+     *
+     * The label for this static address. Empty string means no label.
+     *
+     * @generated from protobuf field: string label = 4
+     */
+    label: string;
+}
+/**
+ * @generated from protobuf message looprpc.UpdateStaticAddressLabelRequest
+ */
+export interface UpdateStaticAddressLabelRequest {
+    /**
+     *
+     * The static address whose label should be updated.
+     *
+     * @generated from protobuf field: string static_address = 1
+     */
+    staticAddress: string;
+    /**
+     *
+     * The updated label for the static address. Empty string means no label.
+     *
+     * @generated from protobuf field: string label = 2
+     */
+    label: string;
+}
+/**
+ * @generated from protobuf message looprpc.UpdateStaticAddressLabelResponse
+ */
+export interface UpdateStaticAddressLabelResponse {
+    /**
+     *
+     * The static address whose label was updated.
+     *
+     * @generated from protobuf field: string static_address = 1
+     */
+    staticAddress: string;
+    /**
+     *
+     * The updated label for the static address. Empty string means no label.
+     *
+     * @generated from protobuf field: string label = 2
+     */
+    label: string;
 }
 /**
  * @generated from protobuf message looprpc.ListUnspentDepositsRequest
@@ -2096,6 +2157,14 @@ export interface Utxo {
      * @generated from protobuf field: int64 confirmations = 4
      */
     confirmations: bigint;
+    /**
+     *
+     * The local label of the static address that owns this Utxo. Empty string
+     * means no label.
+     *
+     * @generated from protobuf field: string address_label = 5
+     */
+    addressLabel: string;
 }
 /**
  * @generated from protobuf message looprpc.WithdrawDepositsRequest
@@ -2178,6 +2247,15 @@ export interface ListStaticAddressDepositsRequest {
      * @generated from protobuf field: repeated string outpoints = 2
      */
     outpoints: string[];
+    /**
+     *
+     * Skips looking up the funding transaction label of each deposit in lnd.
+     * Callers that only need outpoints or values can set this to avoid one
+     * wallet lookup per funding transaction. When set, funding_tx_label is empty.
+     *
+     * @generated from protobuf field: bool skip_funding_tx_labels = 3
+     */
+    skipFundingTxLabels: boolean;
 }
 /**
  * @generated from protobuf message looprpc.ListStaticAddressDepositsResponse
@@ -2236,14 +2314,18 @@ export interface StaticAddressSummaryRequest {
 export interface StaticAddressSummaryResponse {
     /**
      *
-     * The static address of the client.
+     * Deprecated: The legacy/root static address anchoring derived addresses.
+     * New deposits should use fresh addresses returned by NewStaticAddress; this
+     * address must not be treated as the current receive address.
      *
-     * @generated from protobuf field: string static_address = 1
+     * @deprecated
+     * @generated from protobuf field: string static_address = 1 [deprecated = true]
      */
     staticAddress: string;
     /**
      *
-     * The CSV expiry of the static address.
+     * The shared CSV delay in blocks inherited by all static addresses derived
+     * from the legacy/root address.
      *
      * @generated from protobuf field: uint64 relative_expiry_blocks = 2
      */
@@ -2390,6 +2472,32 @@ export interface Deposit {
      * @generated from protobuf field: looprpc.OnchainCostStatus cost_onchain_status = 9
      */
     costOnchainStatus: OnchainCostStatus;
+    /**
+     *
+     * The static address that the deposit was sent to.
+     *
+     * @generated from protobuf field: string static_address = 10
+     */
+    staticAddress: string;
+    /**
+     *
+     * The local label of the static address that the deposit was sent to. Empty
+     * string means no label.
+     *
+     * @generated from protobuf field: string address_label = 11
+     */
+    addressLabel: string;
+    /**
+     *
+     * The lnd wallet label of the transaction that funded the deposit, as lnd
+     * reports it. lnd labels transactions sent through its API without a label
+     * as "external". Empty string means the transaction has no label in this
+     * lnd wallet, for example when another wallet funded the deposit, or that
+     * the label could not be looked up in lnd.
+     *
+     * @generated from protobuf field: string funding_tx_label = 12
+     */
+    fundingTxLabel: string;
 }
 /**
  * @generated from protobuf message looprpc.StaticAddressWithdrawal
@@ -2975,6 +3083,115 @@ export interface CooperativeSweep {
     paymentAddress: Uint8Array;
 }
 /**
+ * @generated from protobuf message looprpc.ListStaticAddressesRequest
+ */
+export interface ListStaticAddressesRequest {
+    /**
+     * Match any of these exact, case-sensitive address labels. Omit labels to
+     * list every address. An empty string matches unlabeled addresses.
+     *
+     * @generated from protobuf field: repeated string labels = 1
+     */
+    labels: string[];
+    /**
+     * Include visible deposits and look up their funding transaction labels.
+     *
+     * @generated from protobuf field: bool include_deposits = 2
+     */
+    includeDeposits: boolean;
+    /**
+     * Limit nested deposits to this state. Requires include_deposits. An
+     * address is left out when none of its deposits match, so a page can hold
+     * fewer addresses than page_size, or none, while next_after_id is set.
+     *
+     * @generated from protobuf field: looprpc.DepositState state_filter = 3
+     */
+    stateFilter: DepositState;
+    /**
+     * Resume after the address ID returned in the previous page's
+     * next_after_id. The maximum address ID is 2147483647.
+     *
+     * @generated from protobuf field: uint32 after_id = 4
+     */
+    afterId: number;
+    /**
+     * Maximum addresses per page, from 1 to 1000. Zero selects 100.
+     *
+     * @generated from protobuf field: uint32 page_size = 5
+     */
+    pageSize: number;
+}
+/**
+ * @generated from protobuf message looprpc.StaticAddressInfo
+ */
+export interface StaticAddressInfo {
+    /**
+     * The on-chain Taproot address.
+     *
+     * @generated from protobuf field: string static_address = 1
+     */
+    staticAddress: string;
+    /**
+     * The current local label, or an empty string for an unlabeled address.
+     *
+     * @generated from protobuf field: string address_label = 2
+     */
+    addressLabel: string;
+    /**
+     * @generated from protobuf field: looprpc.StaticAddressType type = 3
+     */
+    type: StaticAddressType;
+    /**
+     * The client's wallet key locator.
+     *
+     * @generated from protobuf field: uint32 key_family = 4
+     */
+    keyFamily: number;
+    /**
+     * @generated from protobuf field: uint32 key_index = 5
+     */
+    keyIndex: number;
+    /**
+     * Relative CSV timeout for deposits, in blocks.
+     *
+     * @generated from protobuf field: uint32 expiry = 6
+     */
+    expiry: number;
+    /**
+     * Chain height recorded when the address was created.
+     *
+     * @generated from protobuf field: int32 initiation_height = 7
+     */
+    initiationHeight: number;
+    /**
+     * Static address protocol version.
+     *
+     * @generated from protobuf field: uint32 protocol_version = 8
+     */
+    protocolVersion: number;
+    /**
+     * Visible deposits for this address when include_deposits was requested.
+     *
+     * @generated from protobuf field: repeated looprpc.Deposit deposits = 9
+     */
+    deposits: Deposit[];
+}
+/**
+ * @generated from protobuf message looprpc.ListStaticAddressesResponse
+ */
+export interface ListStaticAddressesResponse {
+    /**
+     * @generated from protobuf field: repeated looprpc.StaticAddressInfo addresses = 1
+     */
+    addresses: StaticAddressInfo[];
+    /**
+     * Pass this value as after_id for the next page. Zero ends the listing.
+     *
+     * @generated from protobuf field: uint32 next_after_id = 2
+     */
+    nextAfterId: number;
+}
+/**
  *
  * `AddressType` has to be one of:
  *
@@ -3319,7 +3536,42 @@ export enum AutoReason {
      *
      * @generated from protobuf enum value: AUTO_REASON_CUSTOM_CHANNEL_DATA = 15;
      */
-    CUSTOM_CHANNEL_DATA = 15
+    CUSTOM_CHANNEL_DATA = 15,
+    /**
+     *
+     * Below minimum indicates that the amount that easy autoloop needs to swap
+     * to reach its target is below the minimum swap size. For a channel that
+     * easy autoloop skips, it indicates that the channel's local balance is
+     * below the minimum swap size.
+     *
+     * @generated from protobuf enum value: AUTO_REASON_BELOW_MINIMUM = 16;
+     */
+    BELOW_MINIMUM = 16,
+    /**
+     *
+     * No eligible channel indicates that easy autoloop has no channel to swap
+     * from: every channel is inactive, excluded, used by another swap, backing
+     * off after a failed swap, or holds less than the minimum swap size.
+     *
+     * @generated from protobuf enum value: AUTO_REASON_NO_ELIGIBLE_CHANNEL = 17;
+     */
+    NO_ELIGIBLE_CHANNEL = 17,
+    /**
+     *
+     * Channel inactive indicates that easy autoloop skips a channel because it
+     * is inactive.
+     *
+     * @generated from protobuf enum value: AUTO_REASON_CHANNEL_INACTIVE = 18;
+     */
+    CHANNEL_INACTIVE = 18,
+    /**
+     *
+     * Peer excluded indicates that easy autoloop skips a channel because its
+     * peer is excluded from easy autoloop.
+     *
+     * @generated from protobuf enum value: AUTO_REASON_PEER_EXCLUDED = 19;
+     */
+    PEER_EXCLUDED = 19
 }
 /**
  * @generated from protobuf enum looprpc.DepositState
@@ -3538,6 +3790,29 @@ export enum StaticAddressLoopInSwapState {
      * @generated from protobuf enum value: FAILED_STATIC_ADDRESS_SWAP = 11;
      */
     FAILED_STATIC_ADDRESS_SWAP = 11
+}
+/**
+ * The role of a static address in the client's wallet.
+ *
+ * @generated from protobuf enum looprpc.StaticAddressType
+ */
+export enum StaticAddressType {
+    /**
+     * @generated from protobuf enum value: STATIC_ADDRESS_TYPE_UNKNOWN = 0;
+     */
+    UNKNOWN = 0,
+    /**
+     * @generated from protobuf enum value: STATIC_ADDRESS_TYPE_LEGACY = 1;
+     */
+    LEGACY = 1,
+    /**
+     * @generated from protobuf enum value: STATIC_ADDRESS_TYPE_RECEIVE = 2;
+     */
+    RECEIVE = 2,
+    /**
+     * @generated from protobuf enum value: STATIC_ADDRESS_TYPE_CHANGE = 3;
+     */
+    CHANGE = 3
 }
 // @generated message type with reflection information, may provide speed optimized methods
 class StaticOpenChannelRequest$Type extends MessageType<StaticOpenChannelRequest> {
@@ -6652,7 +6927,8 @@ class SuggestSwapsResponse$Type extends MessageType<SuggestSwapsResponse> {
             { no: 1, name: "loop_out", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => LoopOutRequest },
             { no: 3, name: "loop_in", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => LoopInRequest },
             { no: 4, name: "static_loop_in", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => StaticAddressLoopInRequest },
-            { no: 2, name: "disqualified", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Disqualified }
+            { no: 2, name: "disqualified", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Disqualified },
+            { no: 5, name: "easy_autoloop_reason", kind: "enum", T: () => ["looprpc.AutoReason", AutoReason, "AUTO_REASON_"] }
         ]);
     }
     create(value?: PartialMessage<SuggestSwapsResponse>): SuggestSwapsResponse {
@@ -6661,6 +6937,7 @@ class SuggestSwapsResponse$Type extends MessageType<SuggestSwapsResponse> {
         message.loopIn = [];
         message.staticLoopIn = [];
         message.disqualified = [];
+        message.easyAutoloopReason = 0;
         if (value !== undefined)
             reflectionMergePartial<SuggestSwapsResponse>(this, message, value);
         return message;
@@ -6681,6 +6958,9 @@ class SuggestSwapsResponse$Type extends MessageType<SuggestSwapsResponse> {
                     break;
                 case /* repeated looprpc.Disqualified disqualified */ 2:
                     message.disqualified.push(Disqualified.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* looprpc.AutoReason easy_autoloop_reason */ 5:
+                    message.easyAutoloopReason = reader.int32();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -6706,6 +6986,9 @@ class SuggestSwapsResponse$Type extends MessageType<SuggestSwapsResponse> {
         /* repeated looprpc.StaticAddressLoopInRequest static_loop_in = 4; */
         for (let i = 0; i < message.staticLoopIn.length; i++)
             StaticAddressLoopInRequest.internalBinaryWrite(message.staticLoopIn[i], writer.tag(4, WireType.LengthDelimited).fork(), options).join();
+        /* looprpc.AutoReason easy_autoloop_reason = 5; */
+        if (message.easyAutoloopReason !== 0)
+            writer.tag(5, WireType.Varint).int32(message.easyAutoloopReason);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -7412,12 +7695,14 @@ export const InstantOut = new InstantOut$Type();
 class NewStaticAddressRequest$Type extends MessageType<NewStaticAddressRequest> {
     constructor() {
         super("looprpc.NewStaticAddressRequest", [
-            { no: 1, name: "client_key", kind: "scalar", T: 12 /*ScalarType.BYTES*/ }
+            { no: 1, name: "client_key", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 3, name: "label", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     create(value?: PartialMessage<NewStaticAddressRequest>): NewStaticAddressRequest {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.clientKey = new Uint8Array(0);
+        message.label = "";
         if (value !== undefined)
             reflectionMergePartial<NewStaticAddressRequest>(this, message, value);
         return message;
@@ -7429,6 +7714,9 @@ class NewStaticAddressRequest$Type extends MessageType<NewStaticAddressRequest> 
             switch (fieldNo) {
                 case /* bytes client_key */ 1:
                     message.clientKey = reader.bytes();
+                    break;
+                case /* string label */ 3:
+                    message.label = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -7445,6 +7733,9 @@ class NewStaticAddressRequest$Type extends MessageType<NewStaticAddressRequest> 
         /* bytes client_key = 1; */
         if (message.clientKey.length)
             writer.tag(1, WireType.LengthDelimited).bytes(message.clientKey);
+        /* string label = 3; */
+        if (message.label !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.label);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -7460,13 +7751,15 @@ class NewStaticAddressResponse$Type extends MessageType<NewStaticAddressResponse
     constructor() {
         super("looprpc.NewStaticAddressResponse", [
             { no: 1, name: "address", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 2, name: "expiry", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+            { no: 2, name: "expiry", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 4, name: "label", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     create(value?: PartialMessage<NewStaticAddressResponse>): NewStaticAddressResponse {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.address = "";
         message.expiry = 0;
+        message.label = "";
         if (value !== undefined)
             reflectionMergePartial<NewStaticAddressResponse>(this, message, value);
         return message;
@@ -7481,6 +7774,9 @@ class NewStaticAddressResponse$Type extends MessageType<NewStaticAddressResponse
                     break;
                 case /* uint32 expiry */ 2:
                     message.expiry = reader.uint32();
+                    break;
+                case /* string label */ 4:
+                    message.label = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -7500,6 +7796,9 @@ class NewStaticAddressResponse$Type extends MessageType<NewStaticAddressResponse
         /* uint32 expiry = 2; */
         if (message.expiry !== 0)
             writer.tag(2, WireType.Varint).uint32(message.expiry);
+        /* string label = 4; */
+        if (message.label !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.label);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -7510,6 +7809,116 @@ class NewStaticAddressResponse$Type extends MessageType<NewStaticAddressResponse
  * @generated MessageType for protobuf message looprpc.NewStaticAddressResponse
  */
 export const NewStaticAddressResponse = new NewStaticAddressResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class UpdateStaticAddressLabelRequest$Type extends MessageType<UpdateStaticAddressLabelRequest> {
+    constructor() {
+        super("looprpc.UpdateStaticAddressLabelRequest", [
+            { no: 1, name: "static_address", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "label", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<UpdateStaticAddressLabelRequest>): UpdateStaticAddressLabelRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.staticAddress = "";
+        message.label = "";
+        if (value !== undefined)
+            reflectionMergePartial<UpdateStaticAddressLabelRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: UpdateStaticAddressLabelRequest): UpdateStaticAddressLabelRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string static_address */ 1:
+                    message.staticAddress = reader.string();
+                    break;
+                case /* string label */ 2:
+                    message.label = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: UpdateStaticAddressLabelRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string static_address = 1; */
+        if (message.staticAddress !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.staticAddress);
+        /* string label = 2; */
+        if (message.label !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.label);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message looprpc.UpdateStaticAddressLabelRequest
+ */
+export const UpdateStaticAddressLabelRequest = new UpdateStaticAddressLabelRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class UpdateStaticAddressLabelResponse$Type extends MessageType<UpdateStaticAddressLabelResponse> {
+    constructor() {
+        super("looprpc.UpdateStaticAddressLabelResponse", [
+            { no: 1, name: "static_address", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "label", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<UpdateStaticAddressLabelResponse>): UpdateStaticAddressLabelResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.staticAddress = "";
+        message.label = "";
+        if (value !== undefined)
+            reflectionMergePartial<UpdateStaticAddressLabelResponse>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: UpdateStaticAddressLabelResponse): UpdateStaticAddressLabelResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string static_address */ 1:
+                    message.staticAddress = reader.string();
+                    break;
+                case /* string label */ 2:
+                    message.label = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: UpdateStaticAddressLabelResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string static_address = 1; */
+        if (message.staticAddress !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.staticAddress);
+        /* string label = 2; */
+        if (message.label !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.label);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message looprpc.UpdateStaticAddressLabelResponse
+ */
+export const UpdateStaticAddressLabelResponse = new UpdateStaticAddressLabelResponse$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class ListUnspentDepositsRequest$Type extends MessageType<ListUnspentDepositsRequest> {
     constructor() {
@@ -7619,7 +8028,8 @@ class Utxo$Type extends MessageType<Utxo> {
             { no: 1, name: "static_address", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "amount_sat", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ },
             { no: 3, name: "outpoint", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 4, name: "confirmations", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ }
+            { no: 4, name: "confirmations", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ },
+            { no: 5, name: "address_label", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     create(value?: PartialMessage<Utxo>): Utxo {
@@ -7628,6 +8038,7 @@ class Utxo$Type extends MessageType<Utxo> {
         message.amountSat = 0n;
         message.outpoint = "";
         message.confirmations = 0n;
+        message.addressLabel = "";
         if (value !== undefined)
             reflectionMergePartial<Utxo>(this, message, value);
         return message;
@@ -7648,6 +8059,9 @@ class Utxo$Type extends MessageType<Utxo> {
                     break;
                 case /* int64 confirmations */ 4:
                     message.confirmations = reader.int64().toBigInt();
+                    break;
+                case /* string address_label */ 5:
+                    message.addressLabel = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -7673,6 +8087,9 @@ class Utxo$Type extends MessageType<Utxo> {
         /* int64 confirmations = 4; */
         if (message.confirmations !== 0n)
             writer.tag(4, WireType.Varint).int64(message.confirmations);
+        /* string address_label = 5; */
+        if (message.addressLabel !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.addressLabel);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -7822,13 +8239,15 @@ class ListStaticAddressDepositsRequest$Type extends MessageType<ListStaticAddres
     constructor() {
         super("looprpc.ListStaticAddressDepositsRequest", [
             { no: 1, name: "state_filter", kind: "enum", T: () => ["looprpc.DepositState", DepositState] },
-            { no: 2, name: "outpoints", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ }
+            { no: 2, name: "outpoints", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "skip_funding_tx_labels", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     create(value?: PartialMessage<ListStaticAddressDepositsRequest>): ListStaticAddressDepositsRequest {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.stateFilter = 0;
         message.outpoints = [];
+        message.skipFundingTxLabels = false;
         if (value !== undefined)
             reflectionMergePartial<ListStaticAddressDepositsRequest>(this, message, value);
         return message;
@@ -7843,6 +8262,9 @@ class ListStaticAddressDepositsRequest$Type extends MessageType<ListStaticAddres
                     break;
                 case /* repeated string outpoints */ 2:
                     message.outpoints.push(reader.string());
+                    break;
+                case /* bool skip_funding_tx_labels */ 3:
+                    message.skipFundingTxLabels = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -7862,6 +8284,9 @@ class ListStaticAddressDepositsRequest$Type extends MessageType<ListStaticAddres
         /* repeated string outpoints = 2; */
         for (let i = 0; i < message.outpoints.length; i++)
             writer.tag(2, WireType.LengthDelimited).string(message.outpoints[i]);
+        /* bool skip_funding_tx_labels = 3; */
+        if (message.skipFundingTxLabels !== false)
+            writer.tag(3, WireType.Varint).bool(message.skipFundingTxLabels);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -8164,7 +8589,7 @@ class StaticAddressSummaryResponse$Type extends MessageType<StaticAddressSummary
         while (reader.pos < end) {
             let [fieldNo, wireType] = reader.tag();
             switch (fieldNo) {
-                case /* string static_address */ 1:
+                case /* string static_address = 1 [deprecated = true] */ 1:
                     message.staticAddress = reader.string();
                     break;
                 case /* uint64 relative_expiry_blocks */ 2:
@@ -8206,7 +8631,7 @@ class StaticAddressSummaryResponse$Type extends MessageType<StaticAddressSummary
         return message;
     }
     internalBinaryWrite(message: StaticAddressSummaryResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
-        /* string static_address = 1; */
+        /* string static_address = 1 [deprecated = true]; */
         if (message.staticAddress !== "")
             writer.tag(1, WireType.LengthDelimited).string(message.staticAddress);
         /* uint64 relative_expiry_blocks = 2; */
@@ -8258,7 +8683,10 @@ class Deposit$Type extends MessageType<Deposit> {
             { no: 6, name: "blocks_until_expiry", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ },
             { no: 7, name: "swap_hash", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
             { no: 8, name: "cost_onchain", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ },
-            { no: 9, name: "cost_onchain_status", kind: "enum", T: () => ["looprpc.OnchainCostStatus", OnchainCostStatus, "ONCHAIN_COST_STATUS_"] }
+            { no: 9, name: "cost_onchain_status", kind: "enum", T: () => ["looprpc.OnchainCostStatus", OnchainCostStatus, "ONCHAIN_COST_STATUS_"] },
+            { no: 10, name: "static_address", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 11, name: "address_label", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 12, name: "funding_tx_label", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     create(value?: PartialMessage<Deposit>): Deposit {
@@ -8272,6 +8700,9 @@ class Deposit$Type extends MessageType<Deposit> {
         message.swapHash = new Uint8Array(0);
         message.costOnchain = 0n;
         message.costOnchainStatus = 0;
+        message.staticAddress = "";
+        message.addressLabel = "";
+        message.fundingTxLabel = "";
         if (value !== undefined)
             reflectionMergePartial<Deposit>(this, message, value);
         return message;
@@ -8307,6 +8738,15 @@ class Deposit$Type extends MessageType<Deposit> {
                     break;
                 case /* looprpc.OnchainCostStatus cost_onchain_status */ 9:
                     message.costOnchainStatus = reader.int32();
+                    break;
+                case /* string static_address */ 10:
+                    message.staticAddress = reader.string();
+                    break;
+                case /* string address_label */ 11:
+                    message.addressLabel = reader.string();
+                    break;
+                case /* string funding_tx_label */ 12:
+                    message.fundingTxLabel = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -8347,6 +8787,15 @@ class Deposit$Type extends MessageType<Deposit> {
         /* looprpc.OnchainCostStatus cost_onchain_status = 9; */
         if (message.costOnchainStatus !== 0)
             writer.tag(9, WireType.Varint).int32(message.costOnchainStatus);
+        /* string static_address = 10; */
+        if (message.staticAddress !== "")
+            writer.tag(10, WireType.LengthDelimited).string(message.staticAddress);
+        /* string address_label = 11; */
+        if (message.addressLabel !== "")
+            writer.tag(11, WireType.LengthDelimited).string(message.addressLabel);
+        /* string funding_tx_label = 12; */
+        if (message.fundingTxLabel !== "")
+            writer.tag(12, WireType.LengthDelimited).string(message.fundingTxLabel);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -9265,6 +9714,251 @@ class CooperativeSweep$Type extends MessageType<CooperativeSweep> {
  * @generated MessageType for protobuf message looprpc.CooperativeSweep
  */
 export const CooperativeSweep = new CooperativeSweep$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ListStaticAddressesRequest$Type extends MessageType<ListStaticAddressesRequest> {
+    constructor() {
+        super("looprpc.ListStaticAddressesRequest", [
+            { no: 1, name: "labels", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "include_deposits", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 3, name: "state_filter", kind: "enum", T: () => ["looprpc.DepositState", DepositState] },
+            { no: 4, name: "after_id", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 5, name: "page_size", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+        ]);
+    }
+    create(value?: PartialMessage<ListStaticAddressesRequest>): ListStaticAddressesRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.labels = [];
+        message.includeDeposits = false;
+        message.stateFilter = 0;
+        message.afterId = 0;
+        message.pageSize = 0;
+        if (value !== undefined)
+            reflectionMergePartial<ListStaticAddressesRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ListStaticAddressesRequest): ListStaticAddressesRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated string labels */ 1:
+                    message.labels.push(reader.string());
+                    break;
+                case /* bool include_deposits */ 2:
+                    message.includeDeposits = reader.bool();
+                    break;
+                case /* looprpc.DepositState state_filter */ 3:
+                    message.stateFilter = reader.int32();
+                    break;
+                case /* uint32 after_id */ 4:
+                    message.afterId = reader.uint32();
+                    break;
+                case /* uint32 page_size */ 5:
+                    message.pageSize = reader.uint32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ListStaticAddressesRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated string labels = 1; */
+        for (let i = 0; i < message.labels.length; i++)
+            writer.tag(1, WireType.LengthDelimited).string(message.labels[i]);
+        /* bool include_deposits = 2; */
+        if (message.includeDeposits !== false)
+            writer.tag(2, WireType.Varint).bool(message.includeDeposits);
+        /* looprpc.DepositState state_filter = 3; */
+        if (message.stateFilter !== 0)
+            writer.tag(3, WireType.Varint).int32(message.stateFilter);
+        /* uint32 after_id = 4; */
+        if (message.afterId !== 0)
+            writer.tag(4, WireType.Varint).uint32(message.afterId);
+        /* uint32 page_size = 5; */
+        if (message.pageSize !== 0)
+            writer.tag(5, WireType.Varint).uint32(message.pageSize);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message looprpc.ListStaticAddressesRequest
+ */
+export const ListStaticAddressesRequest = new ListStaticAddressesRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class StaticAddressInfo$Type extends MessageType<StaticAddressInfo> {
+    constructor() {
+        super("looprpc.StaticAddressInfo", [
+            { no: 1, name: "static_address", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "address_label", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "type", kind: "enum", T: () => ["looprpc.StaticAddressType", StaticAddressType, "STATIC_ADDRESS_TYPE_"] },
+            { no: 4, name: "key_family", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 5, name: "key_index", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 6, name: "expiry", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 7, name: "initiation_height", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 8, name: "protocol_version", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 9, name: "deposits", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Deposit }
+        ]);
+    }
+    create(value?: PartialMessage<StaticAddressInfo>): StaticAddressInfo {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.staticAddress = "";
+        message.addressLabel = "";
+        message.type = 0;
+        message.keyFamily = 0;
+        message.keyIndex = 0;
+        message.expiry = 0;
+        message.initiationHeight = 0;
+        message.protocolVersion = 0;
+        message.deposits = [];
+        if (value !== undefined)
+            reflectionMergePartial<StaticAddressInfo>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: StaticAddressInfo): StaticAddressInfo {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string static_address */ 1:
+                    message.staticAddress = reader.string();
+                    break;
+                case /* string address_label */ 2:
+                    message.addressLabel = reader.string();
+                    break;
+                case /* looprpc.StaticAddressType type */ 3:
+                    message.type = reader.int32();
+                    break;
+                case /* uint32 key_family */ 4:
+                    message.keyFamily = reader.uint32();
+                    break;
+                case /* uint32 key_index */ 5:
+                    message.keyIndex = reader.uint32();
+                    break;
+                case /* uint32 expiry */ 6:
+                    message.expiry = reader.uint32();
+                    break;
+                case /* int32 initiation_height */ 7:
+                    message.initiationHeight = reader.int32();
+                    break;
+                case /* uint32 protocol_version */ 8:
+                    message.protocolVersion = reader.uint32();
+                    break;
+                case /* repeated looprpc.Deposit deposits */ 9:
+                    message.deposits.push(Deposit.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: StaticAddressInfo, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string static_address = 1; */
+        if (message.staticAddress !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.staticAddress);
+        /* string address_label = 2; */
+        if (message.addressLabel !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.addressLabel);
+        /* looprpc.StaticAddressType type = 3; */
+        if (message.type !== 0)
+            writer.tag(3, WireType.Varint).int32(message.type);
+        /* uint32 key_family = 4; */
+        if (message.keyFamily !== 0)
+            writer.tag(4, WireType.Varint).uint32(message.keyFamily);
+        /* uint32 key_index = 5; */
+        if (message.keyIndex !== 0)
+            writer.tag(5, WireType.Varint).uint32(message.keyIndex);
+        /* uint32 expiry = 6; */
+        if (message.expiry !== 0)
+            writer.tag(6, WireType.Varint).uint32(message.expiry);
+        /* int32 initiation_height = 7; */
+        if (message.initiationHeight !== 0)
+            writer.tag(7, WireType.Varint).int32(message.initiationHeight);
+        /* uint32 protocol_version = 8; */
+        if (message.protocolVersion !== 0)
+            writer.tag(8, WireType.Varint).uint32(message.protocolVersion);
+        /* repeated looprpc.Deposit deposits = 9; */
+        for (let i = 0; i < message.deposits.length; i++)
+            Deposit.internalBinaryWrite(message.deposits[i], writer.tag(9, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message looprpc.StaticAddressInfo
+ */
+export const StaticAddressInfo = new StaticAddressInfo$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ListStaticAddressesResponse$Type extends MessageType<ListStaticAddressesResponse> {
+    constructor() {
+        super("looprpc.ListStaticAddressesResponse", [
+            { no: 1, name: "addresses", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => StaticAddressInfo },
+            { no: 2, name: "next_after_id", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+        ]);
+    }
+    create(value?: PartialMessage<ListStaticAddressesResponse>): ListStaticAddressesResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.addresses = [];
+        message.nextAfterId = 0;
+        if (value !== undefined)
+            reflectionMergePartial<ListStaticAddressesResponse>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ListStaticAddressesResponse): ListStaticAddressesResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated looprpc.StaticAddressInfo addresses */ 1:
+                    message.addresses.push(StaticAddressInfo.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* uint32 next_after_id */ 2:
+                    message.nextAfterId = reader.uint32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ListStaticAddressesResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated looprpc.StaticAddressInfo addresses = 1; */
+        for (let i = 0; i < message.addresses.length; i++)
+            StaticAddressInfo.internalBinaryWrite(message.addresses[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* uint32 next_after_id = 2; */
+        if (message.nextAfterId !== 0)
+            writer.tag(2, WireType.Varint).uint32(message.nextAfterId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message looprpc.ListStaticAddressesResponse
+ */
+export const ListStaticAddressesResponse = new ListStaticAddressesResponse$Type();
 /**
  * @generated ServiceType for protobuf service looprpc.SwapClient
  */
@@ -9294,6 +9988,7 @@ export const SwapClient = new ServiceType("looprpc.SwapClient", [
     { name: "InstantOutQuote", options: {}, I: InstantOutQuoteRequest, O: InstantOutQuoteResponse },
     { name: "ListInstantOuts", options: {}, I: ListInstantOutsRequest, O: ListInstantOutsResponse },
     { name: "NewStaticAddress", options: {}, I: NewStaticAddressRequest, O: NewStaticAddressResponse },
+    { name: "UpdateStaticAddressLabel", options: {}, I: UpdateStaticAddressLabelRequest, O: UpdateStaticAddressLabelResponse },
     { name: "ListUnspentDeposits", options: {}, I: ListUnspentDepositsRequest, O: ListUnspentDepositsResponse },
     { name: "WithdrawDeposits", options: {}, I: WithdrawDepositsRequest, O: WithdrawDepositsResponse },
     { name: "ListStaticAddressDeposits", options: {}, I: ListStaticAddressDepositsRequest, O: ListStaticAddressDepositsResponse },
@@ -9301,5 +9996,6 @@ export const SwapClient = new ServiceType("looprpc.SwapClient", [
     { name: "ListStaticAddressSwaps", options: {}, I: ListStaticAddressSwapsRequest, O: ListStaticAddressSwapsResponse },
     { name: "GetStaticAddressSummary", options: {}, I: StaticAddressSummaryRequest, O: StaticAddressSummaryResponse },
     { name: "StaticAddressLoopIn", options: {}, I: StaticAddressLoopInRequest, O: StaticAddressLoopInResponse },
-    { name: "StaticOpenChannel", options: {}, I: StaticOpenChannelRequest, O: StaticOpenChannelResponse }
+    { name: "StaticOpenChannel", options: {}, I: StaticOpenChannelRequest, O: StaticOpenChannelResponse },
+    { name: "ListStaticAddresses", options: {}, I: ListStaticAddressesRequest, O: ListStaticAddressesResponse }
 ]);

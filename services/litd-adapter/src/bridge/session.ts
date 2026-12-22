@@ -836,6 +836,8 @@ export function lightningOpsFromClient(clients: { readonly lightning: LightningC
         ampInvoiceState: {},
         isBlinded: false,
         blindedPathConfig: undefined,
+        preimageReleased: false,
+        bolt12Detail: undefined,
       });
       return { paymentRequest: response.paymentRequest, rHashHex: Buffer.from(response.rHash).toString('hex') };
     },
