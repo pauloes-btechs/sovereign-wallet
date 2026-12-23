@@ -1,13 +1,13 @@
 {
-  "recordedAt": "2026-12-15",
+  "recordedAt": "2026-12-21",
   "bips": {
     "360": {
       "file": "bip-0360.mediawiki",
       "present": true,
       "status": "Draft",
       "version": "0.13.0",
-      "lastCommitSha": "59520473c15be207f36155a0c83f0351de260436",
-      "lastCommitDate": "2026-12-05T21:21:29Z"
+      "lastCommitSha": "1520e170e6a3754924acaf6402bfb400a0f51c7b",
+      "lastCommitDate": "2026-12-18T15:33:57Z"
     },
     "361": {
       "file": "bip-0361.mediawiki",
@@ -63,9 +63,15 @@
     },
     {
       "number": 37129,
-      "title": "proto: ML-DSA-65 witness v2 (P2PQ) spend path — prototype for discussion",
+      "title": "proto: ML-DSA-65 witness v2 (P2PQ) spend path \u2014 prototype for discussion",
       "state": "closed",
       "url": "https://github.com/bitcoin/bitcoin/pull/37129"
+    },
+    {
+      "number": 37290,
+      "title": "hashstone: P2MR, SHRINCS, P-521 and 16M block weight",
+      "state": "closed",
+      "url": "https://github.com/bitcoin/bitcoin/pull/37290"
     }
   ],
   "shrincs": {
@@ -87,8 +93,21 @@
         "title": "BIP PQDESC: Post Quantum Key Derivation, Descriptors and PSBT Fields",
         "state": "closed",
         "url": "https://github.com/bitcoin/bips/pull/2409"
+      },
+      {
+        "number": 2423,
+        "title": "Add draft BIP: Post-Quantum Migration Safety Envelope (MSE-1)",
+        "state": "closed",
+        "url": "https://github.com/bitcoin/bips/pull/2423"
       }
     ],
-    "bips": []
+    "bips": [
+      {
+        "pr": 2407,
+        "file": "bip-0363.md",
+        "bip": 363,
+        "status": "Draft"
+      }
+    ]
   }
 }
