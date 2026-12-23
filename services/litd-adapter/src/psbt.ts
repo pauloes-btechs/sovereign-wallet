@@ -106,7 +106,8 @@ export function psbtOpsFromClient(client: WalletKitRpc): PsbtOps {
         maxFeeRatio: 0,
         customLockId: new Uint8Array(),
         lockExpirationSeconds: lockExpirationSeconds ?? 0n,
-        inputReleaseAfterSpendConfs: 0,
+        // Timed leases only (lockExpirationSeconds); never no-expiry reservations.
+        inputLeaseNoExpiry: false,
       });
       return {
         psbt: response.fundedPsbt,

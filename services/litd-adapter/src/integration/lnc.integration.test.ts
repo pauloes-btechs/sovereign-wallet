@@ -60,6 +60,7 @@ import {
   ALICE,
   bitcoinSendTo,
   bootstrapHarness,
+  getBlockchainInfo,
   HARNESS_WALLET_PASSWORD,
   makeLightningClient,
   makeTransport,
@@ -76,7 +77,7 @@ import {
   type LaunchedLitd,
   type LitdConnectionOptions,
 } from '../index.js';
-import { pollUntil, sidecarBinaryPath, withDeadline } from './helpers.js';
+import { pollUntil, retryWhileWalletSyncing, sidecarBinaryPath, withDeadline } from './helpers.js';
 import { IsolatedLncClient } from './lnc-isolated-client.js';
 
 // harness/regtest/services/... -> monorepo root (4 up)
@@ -385,18 +386,34 @@ describe('LNC pairing to the user\u2019s own litd', () => {
       if (bal.confirmedBalance < 1_000_000n) throw new Error(`confirmed=${bal.confirmedBalance}`);
       return bal;
     }, 60_000);
-    await alice.openChannelSync(
-      OpenChannelRequest.create({
-        nodePubkey: new Uint8Array(Buffer.from(litdInfo.identityPubkey, 'hex')),
-        // 2M sat with 500k pushed leaves alice ~1.5M sat locally — a wide
-        // margin over the 500k-msat invoice, so a commit-fee deduction or a
-        // msat/sat interpretation mismatch in the LNC bridge cannot starve
-        // the router (observed: INSUFFICIENT_BALANCE with a 500k local
-        // share and a 496,530-unit active channel).
-        localFundingAmount: BigInt(2_000_000),
-        pushSat: BigInt(500_000),
-      }),
-    ).response;
+    // LND 0.22 refuses OpenChannel ("channels cannot be created before the
+    // wallet is fully synced") until the wallet has caught up with the blocks
+    // just mined; a confirmed balance alone does not mean it has.
+    const tip = (await getBlockchainInfo()).blocks;
+    await pollUntil('alice wallet synced to the chain tip', async () => {
+      const info = await alice.getInfo(GetInfoRequest.create({})).response;
+      if (!info.walletSynced || info.blockHeight < tip) {
+        throw new Error(`walletSynced=${info.walletSynced} height=${info.blockHeight} tip=${tip}`);
+      }
+      return info;
+    }, 60_000);
+    await retryWhileWalletSyncing(
+      'alice opens a channel to litd',
+      () =>
+        alice.openChannelSync(
+          OpenChannelRequest.create({
+            nodePubkey: new Uint8Array(Buffer.from(litdInfo.identityPubkey, 'hex')),
+            // 2M sat with 500k pushed leaves alice ~1.5M sat locally — a wide
+            // margin over the 500k-msat invoice, so a commit-fee deduction or a
+            // msat/sat interpretation mismatch in the LNC bridge cannot starve
+            // the router (observed: INSUFFICIENT_BALANCE with a 500k local
+            // share and a 496,530-unit active channel).
+            localFundingAmount: BigInt(2_000_000),
+            pushSat: BigInt(500_000),
+          }),
+        ).response,
+      60_000,
+    );
     await mineBlocks(6);
     // Existence is not routability: a confirmed-but-inactive channel shows
     // up in listChannels with active=false and the payment fails with

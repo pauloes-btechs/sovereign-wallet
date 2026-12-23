@@ -84,22 +84,21 @@ export interface LeaseOutputRequest {
     outpoint?: OutPoint;
     /**
      * The time in seconds before a time-controlled lock expires. If set to
-     * zero, the default lock duration is used. A non-zero
-     * release_after_spend_confs makes this deadline informational only.
+     * zero, the default lock duration is used. Cannot be combined with
+     * no_expiry.
      *
      * @generated from protobuf field: uint64 expiration_seconds = 3
      */
     expirationSeconds: bigint;
     /**
-     * Keep the lease until the transaction spending the output reaches this
-     * confirmation count or the owner explicitly releases it. A reorganization
-     * that disconnects the spending block resets maturity progress. A non-zero
-     * value ignores expiration_seconds; zero preserves the time-controlled
-     * lease behavior.
+     * Reserve the unused output without a timeout until owner release or its
+     * first confirmed spend. Cannot be combined with a non-zero
+     * expiration_seconds. Omission preserves the existing lifetime; it does
+     * not convert the lease to a timed lease.
      *
-     * @generated from protobuf field: uint32 release_after_spend_confs = 4
+     * @generated from protobuf field: bool no_expiry = 5
      */
-    releaseAfterSpendConfs: number;
+    noExpiry: boolean;
 }
 /**
  * @generated from protobuf message walletrpc.LeaseOutputResponse
@@ -108,21 +107,19 @@ export interface LeaseOutputResponse {
     /**
      *
      * The absolute expiration of a time-controlled output lease represented as a
-     * unix timestamp. Confirmation-controlled leases return the stored value for
-     * compatibility but do not apply it.
+     * unix timestamp. No-expiry leases do not use this timestamp.
      *
      * @generated from protobuf field: uint64 expiration = 1
      */
     expiration: bigint;
     /**
-     * The effective persisted spend maturity depth. A zero-depth renewal
-     * returns the retained non-zero depth of an existing
-     * confirmation-controlled lease. If that informational lookup fails after
-     * the lease succeeds, this field is zero and ListLeases can refresh it.
+     * The effective no-timeout policy with cleanup at the first confirmed
+     * spend. If renewal readback fails, ListLeases can refresh this
+     * informational value.
      *
-     * @generated from protobuf field: uint32 release_after_spend_confs = 2
+     * @generated from protobuf field: bool no_expiry = 3
      */
-    releaseAfterSpendConfs: number;
+    noExpiry: boolean;
 }
 /**
  * @generated from protobuf message walletrpc.ReleaseOutputRequest
@@ -387,6 +384,21 @@ export interface ListAccountsResponse {
      * @generated from protobuf field: repeated walletrpc.Account accounts = 1
      */
     accounts: Account[];
+    /**
+     *
+     * The birthday of the wallet's master key, expressed in seconds since the unix
+     * epoch. This is the earliest time keys derived from the wallet's own master
+     * key could have been used, so it is where a chain rescan for those keys has
+     * to start. Independently imported accounts added via ImportAccount can have
+     * older on-chain history and are not bounded by this timestamp. A value of 0
+     * means the birthday is unknown. The accounts above are extended public keys,
+     * which carry no notion of when they were created, so this value is exported
+     * alongside them for watch-only wallet imports and corresponds to the
+     * WatchOnly.master_key_birthday_timestamp field of the InitWallet request.
+     *
+     * @generated from protobuf field: uint64 master_key_birthday_timestamp = 2
+     */
+    masterKeyBirthdayTimestamp: bigint;
 }
 /**
  * @generated from protobuf message walletrpc.XCreateAccountRequest
@@ -1174,10 +1186,7 @@ export interface BumpFeeRequest {
      */
     targetConf: number;
     /**
-     *
-     * Deprecated, use sat_per_vbyte.
-     * The fee rate, expressed in sat/vbyte, that should be used to spend the input
-     * with.
+     * Removed, use sat_per_vbyte.
      *
      * @deprecated
      * @generated from protobuf field: uint32 sat_per_byte = 3 [deprecated = true]
@@ -1547,10 +1556,10 @@ export interface FundPsbtRequest {
     /**
      * The custom lock ID to use for the inputs in the funded PSBT. The value
      * if set must be exactly 32 bytes long. If empty, the default lock ID will
-     * be used. This field is required when input_release_after_spend_confs is
-     * non-zero. In that mode it must not be all zero or LND's reserved
-     * internal lock ID. The caller must persist this ID before funding and use
-     * ReleaseOutput to unlock an abandoned PSBT whose spend never confirms.
+     * be used. This field is required when input_lease_no_expiry is true and
+     * must not be all zero or LND's reserved internal lock ID. Persist it
+     * before funding and use ReleaseOutput to unlock an abandoned PSBT whose
+     * spend never confirms.
      *
      * @generated from protobuf field: bytes custom_lock_id = 13
      */
@@ -1558,21 +1567,20 @@ export interface FundPsbtRequest {
     /**
      * If set, then time-controlled input leases in the funded PSBT will be
      * locked for the specified duration in seconds. If not set, the default
-     * lock duration is used. A non-zero input_release_after_spend_confs makes
-     * this deadline informational only.
+     * lock duration is used. Cannot be combined with input_lease_no_expiry.
      *
      * @generated from protobuf field: uint64 lock_expiration_seconds = 14
      */
     lockExpirationSeconds: bigint;
     /**
-     * Keep each acquired input lease until its spending transaction reaches
-     * this confirmation count or the owner explicitly releases it. A
-     * reorganization resets maturity progress. A non-zero value ignores
-     * lock_expiration_seconds; zero preserves time-controlled lease behavior.
+     * Reserve each newly acquired input without a timeout until owner release
+     * or its first confirmed spend. Requires a persisted custom_lock_id and
+     * cannot be combined with lock_expiration_seconds. Pre-existing input
+     * leases are unchanged.
      *
-     * @generated from protobuf field: uint32 input_release_after_spend_confs = 15
+     * @generated from protobuf field: bool input_lease_no_expiry = 16
      */
-    inputReleaseAfterSpendConfs: number;
+    inputLeaseNoExpiry: boolean;
 }
 /**
  * @generated from protobuf message walletrpc.FundPsbtResponse
@@ -1698,8 +1706,7 @@ export interface UtxoLease {
     /**
      *
      * The absolute expiration of a time-controlled output lease represented as a
-     * unix timestamp. Confirmation-controlled leases retain this value for
-     * compatibility but do not apply it.
+     * unix timestamp. No-expiry leases do not use this timestamp.
      *
      * @generated from protobuf field: uint64 expiration = 3
      */
@@ -1719,13 +1726,6 @@ export interface UtxoLease {
      */
     value: bigint;
     /**
-     * The spend maturity depth recorded for this lease. FundPsbt returns it
-     * only after the wallet successfully applies the requested option.
-     *
-     * @generated from protobuf field: uint32 release_after_spend_confs = 6
-     */
-    releaseAfterSpendConfs: number;
-    /**
      * The block height where the spending transaction first confirmed. Zero
      * means no confirmed spend was observed. A negative value means a
      * previously observed spend was disconnected and is awaiting
@@ -1735,6 +1735,12 @@ export interface UtxoLease {
      * @generated from protobuf field: int32 confirmed_spend_height = 7
      */
     confirmedSpendHeight: number;
+    /**
+     * True for no-timeout leases removed at the first confirmed spend.
+     *
+     * @generated from protobuf field: bool no_expiry = 8
+     */
+    noExpiry: boolean;
 }
 /**
  * @generated from protobuf message walletrpc.SignPsbtRequest
@@ -2382,14 +2388,14 @@ class LeaseOutputRequest$Type extends MessageType<LeaseOutputRequest> {
             { no: 1, name: "id", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
             { no: 2, name: "outpoint", kind: "message", T: () => OutPoint },
             { no: 3, name: "expiration_seconds", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ },
-            { no: 4, name: "release_after_spend_confs", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+            { no: 5, name: "no_expiry", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     create(value?: PartialMessage<LeaseOutputRequest>): LeaseOutputRequest {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.id = new Uint8Array(0);
         message.expirationSeconds = 0n;
-        message.releaseAfterSpendConfs = 0;
+        message.noExpiry = false;
         if (value !== undefined)
             reflectionMergePartial<LeaseOutputRequest>(this, message, value);
         return message;
@@ -2408,8 +2414,8 @@ class LeaseOutputRequest$Type extends MessageType<LeaseOutputRequest> {
                 case /* uint64 expiration_seconds */ 3:
                     message.expirationSeconds = reader.uint64().toBigInt();
                     break;
-                case /* uint32 release_after_spend_confs */ 4:
-                    message.releaseAfterSpendConfs = reader.uint32();
+                case /* bool no_expiry */ 5:
+                    message.noExpiry = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2432,9 +2438,9 @@ class LeaseOutputRequest$Type extends MessageType<LeaseOutputRequest> {
         /* uint64 expiration_seconds = 3; */
         if (message.expirationSeconds !== 0n)
             writer.tag(3, WireType.Varint).uint64(message.expirationSeconds);
-        /* uint32 release_after_spend_confs = 4; */
-        if (message.releaseAfterSpendConfs !== 0)
-            writer.tag(4, WireType.Varint).uint32(message.releaseAfterSpendConfs);
+        /* bool no_expiry = 5; */
+        if (message.noExpiry !== false)
+            writer.tag(5, WireType.Varint).bool(message.noExpiry);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2450,13 +2456,13 @@ class LeaseOutputResponse$Type extends MessageType<LeaseOutputResponse> {
     constructor() {
         super("walletrpc.LeaseOutputResponse", [
             { no: 1, name: "expiration", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ },
-            { no: 2, name: "release_after_spend_confs", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+            { no: 3, name: "no_expiry", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     create(value?: PartialMessage<LeaseOutputResponse>): LeaseOutputResponse {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.expiration = 0n;
-        message.releaseAfterSpendConfs = 0;
+        message.noExpiry = false;
         if (value !== undefined)
             reflectionMergePartial<LeaseOutputResponse>(this, message, value);
         return message;
@@ -2469,8 +2475,8 @@ class LeaseOutputResponse$Type extends MessageType<LeaseOutputResponse> {
                 case /* uint64 expiration */ 1:
                     message.expiration = reader.uint64().toBigInt();
                     break;
-                case /* uint32 release_after_spend_confs */ 2:
-                    message.releaseAfterSpendConfs = reader.uint32();
+                case /* bool no_expiry */ 3:
+                    message.noExpiry = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2487,9 +2493,9 @@ class LeaseOutputResponse$Type extends MessageType<LeaseOutputResponse> {
         /* uint64 expiration = 1; */
         if (message.expiration !== 0n)
             writer.tag(1, WireType.Varint).uint64(message.expiration);
-        /* uint32 release_after_spend_confs = 2; */
-        if (message.releaseAfterSpendConfs !== 0)
-            writer.tag(2, WireType.Varint).uint32(message.releaseAfterSpendConfs);
+        /* bool no_expiry = 3; */
+        if (message.noExpiry !== false)
+            writer.tag(3, WireType.Varint).bool(message.noExpiry);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -3078,12 +3084,14 @@ export const ListAccountsRequest = new ListAccountsRequest$Type();
 class ListAccountsResponse$Type extends MessageType<ListAccountsResponse> {
     constructor() {
         super("walletrpc.ListAccountsResponse", [
-            { no: 1, name: "accounts", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Account }
+            { no: 1, name: "accounts", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Account },
+            { no: 2, name: "master_key_birthday_timestamp", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ }
         ]);
     }
     create(value?: PartialMessage<ListAccountsResponse>): ListAccountsResponse {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.accounts = [];
+        message.masterKeyBirthdayTimestamp = 0n;
         if (value !== undefined)
             reflectionMergePartial<ListAccountsResponse>(this, message, value);
         return message;
@@ -3095,6 +3103,9 @@ class ListAccountsResponse$Type extends MessageType<ListAccountsResponse> {
             switch (fieldNo) {
                 case /* repeated walletrpc.Account accounts */ 1:
                     message.accounts.push(Account.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* uint64 master_key_birthday_timestamp */ 2:
+                    message.masterKeyBirthdayTimestamp = reader.uint64().toBigInt();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -3111,6 +3122,9 @@ class ListAccountsResponse$Type extends MessageType<ListAccountsResponse> {
         /* repeated walletrpc.Account accounts = 1; */
         for (let i = 0; i < message.accounts.length; i++)
             Account.internalBinaryWrite(message.accounts[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* uint64 master_key_birthday_timestamp = 2; */
+        if (message.masterKeyBirthdayTimestamp !== 0n)
+            writer.tag(2, WireType.Varint).uint64(message.masterKeyBirthdayTimestamp);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -5627,7 +5641,7 @@ class FundPsbtRequest$Type extends MessageType<FundPsbtRequest> {
             { no: 12, name: "max_fee_ratio", kind: "scalar", T: 1 /*ScalarType.DOUBLE*/ },
             { no: 13, name: "custom_lock_id", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
             { no: 14, name: "lock_expiration_seconds", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ },
-            { no: 15, name: "input_release_after_spend_confs", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+            { no: 16, name: "input_lease_no_expiry", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     create(value?: PartialMessage<FundPsbtRequest>): FundPsbtRequest {
@@ -5642,7 +5656,7 @@ class FundPsbtRequest$Type extends MessageType<FundPsbtRequest> {
         message.maxFeeRatio = 0;
         message.customLockId = new Uint8Array(0);
         message.lockExpirationSeconds = 0n;
-        message.inputReleaseAfterSpendConfs = 0;
+        message.inputLeaseNoExpiry = false;
         if (value !== undefined)
             reflectionMergePartial<FundPsbtRequest>(this, message, value);
         return message;
@@ -5712,8 +5726,8 @@ class FundPsbtRequest$Type extends MessageType<FundPsbtRequest> {
                 case /* uint64 lock_expiration_seconds */ 14:
                     message.lockExpirationSeconds = reader.uint64().toBigInt();
                     break;
-                case /* uint32 input_release_after_spend_confs */ 15:
-                    message.inputReleaseAfterSpendConfs = reader.uint32();
+                case /* bool input_lease_no_expiry */ 16:
+                    message.inputLeaseNoExpiry = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -5769,9 +5783,9 @@ class FundPsbtRequest$Type extends MessageType<FundPsbtRequest> {
         /* uint64 lock_expiration_seconds = 14; */
         if (message.lockExpirationSeconds !== 0n)
             writer.tag(14, WireType.Varint).uint64(message.lockExpirationSeconds);
-        /* uint32 input_release_after_spend_confs = 15; */
-        if (message.inputReleaseAfterSpendConfs !== 0)
-            writer.tag(15, WireType.Varint).uint32(message.inputReleaseAfterSpendConfs);
+        /* bool input_lease_no_expiry = 16; */
+        if (message.inputLeaseNoExpiry !== false)
+            writer.tag(16, WireType.Varint).bool(message.inputLeaseNoExpiry);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -5993,8 +6007,8 @@ class UtxoLease$Type extends MessageType<UtxoLease> {
             { no: 3, name: "expiration", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ },
             { no: 4, name: "pk_script", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
             { no: 5, name: "value", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ },
-            { no: 6, name: "release_after_spend_confs", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
-            { no: 7, name: "confirmed_spend_height", kind: "scalar", T: 5 /*ScalarType.INT32*/ }
+            { no: 7, name: "confirmed_spend_height", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 8, name: "no_expiry", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     create(value?: PartialMessage<UtxoLease>): UtxoLease {
@@ -6003,8 +6017,8 @@ class UtxoLease$Type extends MessageType<UtxoLease> {
         message.expiration = 0n;
         message.pkScript = new Uint8Array(0);
         message.value = 0n;
-        message.releaseAfterSpendConfs = 0;
         message.confirmedSpendHeight = 0;
+        message.noExpiry = false;
         if (value !== undefined)
             reflectionMergePartial<UtxoLease>(this, message, value);
         return message;
@@ -6029,11 +6043,11 @@ class UtxoLease$Type extends MessageType<UtxoLease> {
                 case /* uint64 value */ 5:
                     message.value = reader.uint64().toBigInt();
                     break;
-                case /* uint32 release_after_spend_confs */ 6:
-                    message.releaseAfterSpendConfs = reader.uint32();
-                    break;
                 case /* int32 confirmed_spend_height */ 7:
                     message.confirmedSpendHeight = reader.int32();
+                    break;
+                case /* bool no_expiry */ 8:
+                    message.noExpiry = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -6062,12 +6076,12 @@ class UtxoLease$Type extends MessageType<UtxoLease> {
         /* uint64 value = 5; */
         if (message.value !== 0n)
             writer.tag(5, WireType.Varint).uint64(message.value);
-        /* uint32 release_after_spend_confs = 6; */
-        if (message.releaseAfterSpendConfs !== 0)
-            writer.tag(6, WireType.Varint).uint32(message.releaseAfterSpendConfs);
         /* int32 confirmed_spend_height = 7; */
         if (message.confirmedSpendHeight !== 0)
             writer.tag(7, WireType.Varint).int32(message.confirmedSpendHeight);
+        /* bool no_expiry = 8; */
+        if (message.noExpiry !== false)
+            writer.tag(8, WireType.Varint).bool(message.noExpiry);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

@@ -835,9 +835,10 @@ export interface ForwardingAbilityRequest {
      */
     liquidityFloorSat: bigint;
     /**
-     * The uptime fraction in [0, 1] at or above which a peer pair that did not
-     * forward is reported compactly as a single bit in up_but_idle_bitmask
-     * rather than as a full entry. A value of 0 selects the server default.
+     * The uptime fraction in [0, 1] of the observed window at or above which a
+     * peer pair that did not forward is reported compactly as a single bit in
+     * up_but_idle_bitmask rather than as a full entry. The observed window is
+     * the window minus unobserved_s. A value of 0 selects the server default.
      * Pairs below this threshold that also did not forward are omitted
      * entirely. If no pair meets the threshold the server returns a
      * FailedPrecondition error, since that indicates the node itself was down
@@ -882,21 +883,33 @@ export interface ForwardingAbilityResponse {
     /**
      * A packed bitmask over the n*n ordered peer pairs, where n is the length
      * of peers. The bit at index in*n+out is set when that pair held at least
-     * the uptime_threshold fraction of effective uptime over the window but
-     * carried no forward: the dense "up but idle" population. A pair with an
-     * entry is never flagged here. A pair that is neither listed in entries nor
-     * flagged here had sub-threshold uptime and no forwards: treat it as zero.
+     * the uptime_threshold fraction of effective uptime over the observed
+     * window but carried no forward: the dense "up but idle" population. A pair
+     * with an entry is never flagged here. A pair that is neither listed in
+     * entries nor flagged here had sub-threshold uptime and no forwards: treat
+     * it as zero.
      *
      * @generated from protobuf field: bytes up_but_idle_bitmask = 5
      */
     upButIdleBitmask: Uint8Array;
     /**
-     * The uptime fraction in [0, 1] used to populate up_but_idle_bitmask,
-     * echoed back so consumers know the threshold the server applied.
+     * The uptime fraction in [0, 1] of the observed window used to populate
+     * up_but_idle_bitmask, echoed back so consumers know the threshold the
+     * server applied.
      *
      * @generated from protobuf field: double uptime_threshold = 6
      */
     uptimeThreshold: number;
+    /**
+     * The seconds of the window in which faraday did not observe lnd, for
+     * example while faraday or lnd was down. Effective uptime excludes this
+     * time, so clients divide effective uptime by
+     * end_time - start_time - unobserved_s. A server that does not report it
+     * leaves it at 0.
+     *
+     * @generated from protobuf field: uint64 unobserved_s = 7
+     */
+    unobservedS: bigint;
 }
 /**
  * @generated from protobuf message frdrpc.ForwardingAbilityEntry
@@ -912,7 +925,7 @@ export interface ForwardingAbilityEntry {
     packedIdx: number;
     /**
      * Seconds the peer pair held at least the requested liquidity floor of
-     * directional forwardable liquidity over the window.
+     * directional forwardable liquidity over the observed window.
      *
      * @generated from protobuf field: uint64 effective_uptime_s = 2
      */
@@ -2926,7 +2939,8 @@ class ForwardingAbilityResponse$Type extends MessageType<ForwardingAbilityRespon
             { no: 3, name: "start_time", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ },
             { no: 4, name: "end_time", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ },
             { no: 5, name: "up_but_idle_bitmask", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
-            { no: 6, name: "uptime_threshold", kind: "scalar", T: 1 /*ScalarType.DOUBLE*/ }
+            { no: 6, name: "uptime_threshold", kind: "scalar", T: 1 /*ScalarType.DOUBLE*/ },
+            { no: 7, name: "unobserved_s", kind: "scalar", T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ }
         ]);
     }
     create(value?: PartialMessage<ForwardingAbilityResponse>): ForwardingAbilityResponse {
@@ -2937,6 +2951,7 @@ class ForwardingAbilityResponse$Type extends MessageType<ForwardingAbilityRespon
         message.endTime = 0n;
         message.upButIdleBitmask = new Uint8Array(0);
         message.uptimeThreshold = 0;
+        message.unobservedS = 0n;
         if (value !== undefined)
             reflectionMergePartial<ForwardingAbilityResponse>(this, message, value);
         return message;
@@ -2963,6 +2978,9 @@ class ForwardingAbilityResponse$Type extends MessageType<ForwardingAbilityRespon
                     break;
                 case /* double uptime_threshold */ 6:
                     message.uptimeThreshold = reader.double();
+                    break;
+                case /* uint64 unobserved_s */ 7:
+                    message.unobservedS = reader.uint64().toBigInt();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2994,6 +3012,9 @@ class ForwardingAbilityResponse$Type extends MessageType<ForwardingAbilityRespon
         /* double uptime_threshold = 6; */
         if (message.uptimeThreshold !== 0)
             writer.tag(6, WireType.Bit64).double(message.uptimeThreshold);
+        /* uint64 unobserved_s = 7; */
+        if (message.unobservedS !== 0n)
+            writer.tag(7, WireType.Varint).uint64(message.unobservedS);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

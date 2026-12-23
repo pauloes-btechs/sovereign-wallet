@@ -41,6 +41,8 @@ import type { DebugLevelResponse } from "./taprootassets";
 import type { DebugLevelRequest } from "./taprootassets";
 import type { StopResponse } from "./taprootassets";
 import type { StopRequest } from "./taprootassets";
+import type { ListAnchoringsResponse } from "./taprootassets";
+import type { ListAnchoringsRequest } from "./taprootassets";
 import type { ListTransfersResponse } from "./taprootassets";
 import type { ListTransfersRequest } from "./taprootassets";
 import type { ListBalancesResponse } from "./taprootassets";
@@ -106,6 +108,16 @@ export interface ITaprootAssetsClient {
      * @generated from protobuf rpc: ListTransfers
      */
     listTransfers(input: ListTransfersRequest, options?: RpcOptions): UnaryCall<ListTransfersRequest, ListTransfersResponse>;
+    /**
+     * tapcli: `anchorings`
+     * ListAnchorings lists the re-org watcher's speculative anchorings:
+     * everything the daemon has staked on chain outcomes, the phase the
+     * chain has assigned to each stake, and the delivery state of the
+     * owning subsystem.
+     *
+     * @generated from protobuf rpc: ListAnchorings
+     */
+    listAnchorings(input: ListAnchoringsRequest, options?: RpcOptions): UnaryCall<ListAnchoringsRequest, ListAnchoringsResponse>;
     /**
      * tapcli: `stop`
      * StopDaemon will send a shutdown request to the interrupt handler, triggering
@@ -346,6 +358,19 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
         return stackIntercept<ListTransfersRequest, ListTransfersResponse>("unary", this._transport, method, opt, input);
     }
     /**
+     * tapcli: `anchorings`
+     * ListAnchorings lists the re-org watcher's speculative anchorings:
+     * everything the daemon has staked on chain outcomes, the phase the
+     * chain has assigned to each stake, and the delivery state of the
+     * owning subsystem.
+     *
+     * @generated from protobuf rpc: ListAnchorings
+     */
+    listAnchorings(input: ListAnchoringsRequest, options?: RpcOptions): UnaryCall<ListAnchoringsRequest, ListAnchoringsResponse> {
+        const method = this.methods[6], opt = this._transport.mergeOptions(options);
+        return stackIntercept<ListAnchoringsRequest, ListAnchoringsResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
      * tapcli: `stop`
      * StopDaemon will send a shutdown request to the interrupt handler, triggering
      * a graceful shutdown of the daemon.
@@ -353,7 +378,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: StopDaemon
      */
     stopDaemon(input: StopRequest, options?: RpcOptions): UnaryCall<StopRequest, StopResponse> {
-        const method = this.methods[6], opt = this._transport.mergeOptions(options);
+        const method = this.methods[7], opt = this._transport.mergeOptions(options);
         return stackIntercept<StopRequest, StopResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -366,7 +391,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: DebugLevel
      */
     debugLevel(input: DebugLevelRequest, options?: RpcOptions): UnaryCall<DebugLevelRequest, DebugLevelResponse> {
-        const method = this.methods[7], opt = this._transport.mergeOptions(options);
+        const method = this.methods[8], opt = this._transport.mergeOptions(options);
         return stackIntercept<DebugLevelRequest, DebugLevelResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -377,7 +402,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: QueryAddrs
      */
     queryAddrs(input: QueryAddrRequest, options?: RpcOptions): UnaryCall<QueryAddrRequest, QueryAddrResponse> {
-        const method = this.methods[8], opt = this._transport.mergeOptions(options);
+        const method = this.methods[9], opt = this._transport.mergeOptions(options);
         return stackIntercept<QueryAddrRequest, QueryAddrResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -387,7 +412,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: NewAddr
      */
     newAddr(input: NewAddrRequest, options?: RpcOptions): UnaryCall<NewAddrRequest, Addr> {
-        const method = this.methods[9], opt = this._transport.mergeOptions(options);
+        const method = this.methods[10], opt = this._transport.mergeOptions(options);
         return stackIntercept<NewAddrRequest, Addr>("unary", this._transport, method, opt, input);
     }
     /**
@@ -398,7 +423,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: DecodeAddr
      */
     decodeAddr(input: DecodeAddrRequest, options?: RpcOptions): UnaryCall<DecodeAddrRequest, Addr> {
-        const method = this.methods[10], opt = this._transport.mergeOptions(options);
+        const method = this.methods[11], opt = this._transport.mergeOptions(options);
         return stackIntercept<DecodeAddrRequest, Addr>("unary", this._transport, method, opt, input);
     }
     /**
@@ -409,7 +434,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: AddrReceives
      */
     addrReceives(input: AddrReceivesRequest, options?: RpcOptions): UnaryCall<AddrReceivesRequest, AddrReceivesResponse> {
-        const method = this.methods[11], opt = this._transport.mergeOptions(options);
+        const method = this.methods[12], opt = this._transport.mergeOptions(options);
         return stackIntercept<AddrReceivesRequest, AddrReceivesResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -420,7 +445,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: VerifyProof
      */
     verifyProof(input: ProofFile, options?: RpcOptions): UnaryCall<ProofFile, VerifyProofResponse> {
-        const method = this.methods[12], opt = this._transport.mergeOptions(options);
+        const method = this.methods[13], opt = this._transport.mergeOptions(options);
         return stackIntercept<ProofFile, VerifyProofResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -431,7 +456,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: DecodeProof
      */
     decodeProof(input: DecodeProofRequest, options?: RpcOptions): UnaryCall<DecodeProofRequest, DecodeProofResponse> {
-        const method = this.methods[13], opt = this._transport.mergeOptions(options);
+        const method = this.methods[14], opt = this._transport.mergeOptions(options);
         return stackIntercept<DecodeProofRequest, DecodeProofResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -442,7 +467,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: ExportProof
      */
     exportProof(input: ExportProofRequest, options?: RpcOptions): UnaryCall<ExportProofRequest, ProofFile> {
-        const method = this.methods[14], opt = this._transport.mergeOptions(options);
+        const method = this.methods[15], opt = this._transport.mergeOptions(options);
         return stackIntercept<ExportProofRequest, ProofFile>("unary", this._transport, method, opt, input);
     }
     /**
@@ -453,7 +478,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: UnpackProofFile
      */
     unpackProofFile(input: UnpackProofFileRequest, options?: RpcOptions): UnaryCall<UnpackProofFileRequest, UnpackProofFileResponse> {
-        const method = this.methods[15], opt = this._transport.mergeOptions(options);
+        const method = this.methods[16], opt = this._transport.mergeOptions(options);
         return stackIntercept<UnpackProofFileRequest, UnpackProofFileResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -466,7 +491,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: SendAsset
      */
     sendAsset(input: SendAssetRequest, options?: RpcOptions): UnaryCall<SendAssetRequest, SendAssetResponse> {
-        const method = this.methods[16], opt = this._transport.mergeOptions(options);
+        const method = this.methods[17], opt = this._transport.mergeOptions(options);
         return stackIntercept<SendAssetRequest, SendAssetResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -480,7 +505,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: BurnAsset
      */
     burnAsset(input: BurnAssetRequest, options?: RpcOptions): UnaryCall<BurnAssetRequest, BurnAssetResponse> {
-        const method = this.methods[17], opt = this._transport.mergeOptions(options);
+        const method = this.methods[18], opt = this._transport.mergeOptions(options);
         return stackIntercept<BurnAssetRequest, BurnAssetResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -492,7 +517,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: ListBurns
      */
     listBurns(input: ListBurnsRequest, options?: RpcOptions): UnaryCall<ListBurnsRequest, ListBurnsResponse> {
-        const method = this.methods[18], opt = this._transport.mergeOptions(options);
+        const method = this.methods[19], opt = this._transport.mergeOptions(options);
         return stackIntercept<ListBurnsRequest, ListBurnsResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -502,7 +527,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: GetInfo
      */
     getInfo(input: GetInfoRequest, options?: RpcOptions): UnaryCall<GetInfoRequest, GetInfoResponse> {
-        const method = this.methods[19], opt = this._transport.mergeOptions(options);
+        const method = this.methods[20], opt = this._transport.mergeOptions(options);
         return stackIntercept<GetInfoRequest, GetInfoResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -514,7 +539,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: BakeMacaroon
      */
     bakeMacaroon(input: BakeMacaroonRequest, options?: RpcOptions): UnaryCall<BakeMacaroonRequest, BakeMacaroonResponse> {
-        const method = this.methods[20], opt = this._transport.mergeOptions(options);
+        const method = this.methods[21], opt = this._transport.mergeOptions(options);
         return stackIntercept<BakeMacaroonRequest, BakeMacaroonResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -525,7 +550,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: FetchAssetMeta
      */
     fetchAssetMeta(input: FetchAssetMetaRequest, options?: RpcOptions): UnaryCall<FetchAssetMetaRequest, FetchAssetMetaResponse> {
-        const method = this.methods[21], opt = this._transport.mergeOptions(options);
+        const method = this.methods[22], opt = this._transport.mergeOptions(options);
         return stackIntercept<FetchAssetMetaRequest, FetchAssetMetaResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -536,7 +561,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: SubscribeReceiveEvents
      */
     subscribeReceiveEvents(input: SubscribeReceiveEventsRequest, options?: RpcOptions): ServerStreamingCall<SubscribeReceiveEventsRequest, ReceiveEvent> {
-        const method = this.methods[22], opt = this._transport.mergeOptions(options);
+        const method = this.methods[23], opt = this._transport.mergeOptions(options);
         return stackIntercept<SubscribeReceiveEventsRequest, ReceiveEvent>("serverStreaming", this._transport, method, opt, input);
     }
     /**
@@ -547,7 +572,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: SubscribeSendEvents
      */
     subscribeSendEvents(input: SubscribeSendEventsRequest, options?: RpcOptions): ServerStreamingCall<SubscribeSendEventsRequest, SendEvent> {
-        const method = this.methods[23], opt = this._transport.mergeOptions(options);
+        const method = this.methods[24], opt = this._transport.mergeOptions(options);
         return stackIntercept<SubscribeSendEventsRequest, SendEvent>("serverStreaming", this._transport, method, opt, input);
     }
     /**
@@ -564,7 +589,7 @@ export class TaprootAssetsClient implements ITaprootAssetsClient, ServiceInfo {
      * @generated from protobuf rpc: RegisterTransfer
      */
     registerTransfer(input: RegisterTransferRequest, options?: RpcOptions): UnaryCall<RegisterTransferRequest, RegisterTransferResponse> {
-        const method = this.methods[24], opt = this._transport.mergeOptions(options);
+        const method = this.methods[25], opt = this._transport.mergeOptions(options);
         return stackIntercept<RegisterTransferRequest, RegisterTransferResponse>("unary", this._transport, method, opt, input);
     }
 }

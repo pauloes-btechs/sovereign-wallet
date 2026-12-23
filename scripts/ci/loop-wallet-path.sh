@@ -60,7 +60,15 @@ wait_until() {
 }
 
 node_synced() { api GET /state | jq -e '.phase == "ready" and .info.syncedToChain == true' >/dev/null; }
-mine() { rt mine "${1:-1}"; wait_until "wallet node to sync" 120 node_synced; }
+# Synced AND at bitcoind's tip: right after mining, a Neutrino node can still
+# report synced to the tip it knew before the new blocks reached it.
+node_at_tip() {
+  local tip
+  tip="$(rt bitcoin getblockcount | tr -dc "0-9")"
+  [[ -n "$tip" ]] || return 1
+  api GET /state | jq -e --argjson tip "$tip" '.phase == "ready" and .info.syncedToChain == true and .info.blockHeight >= $tip' >/dev/null
+}
+mine() { rt mine "${1:-1}"; wait_until "wallet node to sync to the chain tip" 120 node_at_tip; }
 
 echo "::group::Locate the regtest topology"
 BITCOIND_IP="$(ip_of bitcoind)"; LNDSERVER_IP="$(ip_of lndserver)"; APERTURE_IP="$(ip_of aperture)"
@@ -100,8 +108,20 @@ ADDR="$(api POST /onchain/address '{"type":"p2wkh"}' | jq -r '.address')"
 rt bitcoin sendtoaddress "$ADDR" 1 >/dev/null
 mine 6
 api GET /onchain/balance | jq .
-api POST /channels "$(jq -nc --arg pk "$SERVER_PUBKEY" --arg host "$LNDSERVER_IP:9735" --arg amt "$CHANNEL_SAT" \
-  '{nodePubkeyHex:$pk,host:$host,localFundingSat:$amt,satPerVbyte:2}')" | jq . || fail "channel open failed"
+# LND 0.22 refuses OpenChannel ("channels cannot be created before the wallet
+# is fully synced") while its wallet is catching up, which can flip on briefly
+# even after GetInfo reported synced. LND checks this before any funding, so
+# the open is retried on that refusal only; any other error fails at once.
+OPEN_REQ="$(jq -nc --arg pk "$SERVER_PUBKEY" --arg host "$LNDSERVER_IP:9735" --arg amt "$CHANNEL_SAT" \
+  '{nodePubkeyHex:$pk,host:$host,localFundingSat:$amt,satPerVbyte:2}')"
+OPEN_DEADLINE=$((SECONDS + 90))
+until OPEN_OUT="$(api POST /channels "$OPEN_REQ")"; do
+  grep -q 'before the wallet is fully synced' <<<"$OPEN_OUT" && [[ $SECONDS -lt $OPEN_DEADLINE ]] \
+    || { echo "$OPEN_OUT"; fail "channel open failed"; }
+  echo "lnd wallet still syncing; retrying the channel open"
+  sleep 3
+done
+jq . <<<"$OPEN_OUT"
 mine 6
 wait_until "channel to lndserver active" 180 bash -c "curl -sf -H 'authorization: Bearer $TOKEN' http://127.0.0.1:$BRIDGE_PORT/channels | jq -e '[.open[] | select(.state == \"open\")] | length >= 1'"
 api GET /channels | jq '.open'
