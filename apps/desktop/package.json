@@ -31,7 +31,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@sovereign/harness-regtest": "workspace:*",
     "@sovereign/litd-adapter": "workspace:*",
     "@sovereign/litd-proto": "workspace:*",
