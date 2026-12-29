@@ -19,7 +19,6 @@
  * (`node scripts/fetch-waved.mjs --triple=<host>` installs it).
  */
 import { access, constants, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
-import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +27,7 @@ import { SidecarLifecycle, allProbes, httpListeningProbe, httpOkProbe } from './
 import { createNodeChildProcessRuntime } from './runtimes/node.js';
 import type { HealthProbe } from './types.js';
 import { freePort, retryOnPortCollision } from './testing/ports.js';
+import { EsploraStub } from './testing/esplora-stub.js';
 import { WavedGatewayClient } from '@sovereign/wavelength-adapter';
 
 const BINARIES_DIR = path.resolve(
@@ -68,41 +68,6 @@ function wavedProbe(healthPort: number, gatewayPort: number): HealthProbe {
     httpOkProbe(`http://127.0.0.1:${healthPort}/livez`),
     httpListeningProbe(`http://127.0.0.1:${gatewayPort}/`),
   );
-}
-
-/**
- * Minimal Esplora stub: the routes waved v0.2.0 actually polls after an
- * unlock (verified on the wire this session). The tip poller needs
- * /blocks/tip/height then /block-height/<tip> → hash, then block header
- * and scripthash queries; empty histories answer them.
- */
-class EsploraStub {
-  private server: http.Server | undefined;
-  readonly requests: string[] = [];
-
-  async start(): Promise<number> {
-    const port = await freePort();
-    this.server = http.createServer((req, res) => {
-      const url = (req.url ?? '').split('?')[0] ?? '';
-      this.requests.push(url);
-      const text = (body: unknown): void => {
-        res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(typeof body === 'string' ? body : JSON.stringify(body));
-      };
-      if (url.endsWith('/blocks/tip/height')) return text('805000');
-      if (url.startsWith('/block-height/')) return text('4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b');
-      if (url.endsWith('/header')) return text(JSON.stringify({ id: '4a5e1e4b', height: 805000, time: 1700000000, previousblockhash: '4a5e1e4b' }));
-      if (url.startsWith('/block/')) return text(JSON.stringify({ id: '4a5e1e4b', height: 805000 }));
-      if (url.startsWith('/scripthash/')) return text('[]');
-      return text('[]');
-    });
-    await new Promise<void>((resolve) => this.server!.listen(port, '127.0.0.1', resolve));
-    return port;
-  }
-
-  async stop(): Promise<void> {
-    await new Promise<void>((resolve) => this.server?.close(() => resolve()));
-  }
 }
 
 interface Booted {
