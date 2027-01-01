@@ -22,7 +22,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ConnectPeerRequest,
   ExportChannelBackupRequest,
-  GenSeedRequest,
   GetInfoRequest,
   InitWalletRequest,
   RestoreChanBackupRequest,
@@ -59,6 +58,7 @@ import {
   poll,
   waitForCloseBroadcast,
   waitNodeReady,
+  waitUnlockerReady,
 } from './lnd-flows.js';
 import { renderTestResults, runDrill } from './recorder.js';
 
@@ -109,8 +109,7 @@ describe('recovery drill 1 — LND aezeed + SCB restore, funds return on-chain',
         await wipeNodeData(BOB);
         await waitForContainerCert(BOB, 60_000);
         const unlockerA = await execUnlockerClient(BOB);
-        const seed = await unlockerA.genSeed(GenSeedRequest.create({})).response;
-        bobSeed = seed.cipherSeedMnemonic;
+        bobSeed = await waitUnlockerReady(unlockerA, 'fresh bob', 60_000);
         await initWalletFromSeed(unlockerA, bobSeed, 0);
         await waitForContainerMacaroon(BOB, 60_000);
         let bob = await execLightningClient(BOB);
@@ -142,7 +141,7 @@ describe('recovery drill 1 — LND aezeed + SCB restore, funds return on-chain',
           const unlockerB = await execUnlockerClient(BOB);
           // A fresh install generates its OWN seed — discarded: we hold the
           // aezeed words and the SCB, and nothing else.
-          await unlockerB.genSeed(GenSeedRequest.create({})).response;
+          await waitUnlockerReady(unlockerB, 'wiped bob', 60_000);
           await initWalletFromSeed(unlockerB, bobSeed, 1);
           await waitForContainerMacaroon(BOB, 60_000);
           bob = await execLightningClient(BOB);
@@ -250,10 +249,11 @@ describe('recovery drill 5 — two LND nodes initialized from the same seed', ()
         await waitForContainerCert(BOB, 60_000);
 
         const aliceUnlocker = await execUnlockerClient(ALICE);
-        const seed = await aliceUnlocker.genSeed(GenSeedRequest.create({})).response;
-        const shared = seed.cipherSeedMnemonic;
+        const shared = await waitUnlockerReady(aliceUnlocker, 'wiped alice', 60_000);
         await initWalletFromSeed(aliceUnlocker, shared, 0);
         const bobUnlocker = await execUnlockerClient(BOB);
+        // Bob's own seed is discarded: this readies his unlocker for the shared one.
+        await waitUnlockerReady(bobUnlocker, 'wiped bob', 60_000);
         await initWalletFromSeed(bobUnlocker, shared, 0);
         await waitForContainerMacaroon(ALICE, 60_000);
         await waitForContainerMacaroon(BOB, 60_000);

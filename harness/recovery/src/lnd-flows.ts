@@ -5,6 +5,7 @@
 import {
   AddressType,
   ConnectPeerRequest,
+  GenSeedRequest,
   GetInfoRequest,
   ListChannelsRequest,
   NewAddressRequest,
@@ -24,6 +25,34 @@ import {
 
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** The WalletUnlocker call waitUnlockerReady needs (the generated client satisfies it). */
+export interface SeedGenerator {
+  genSeed(input: GenSeedRequest): { readonly response: Promise<{ readonly cipherSeedMnemonic: string[] }> };
+}
+
+/**
+ * Waits until a (re)started lnd accepts WalletUnlocker calls and returns a
+ * fresh seed from it. Right after a restart lnd's RPC state is
+ * waitingToStart and every call but the State service fails with "waiting
+ * to start, RPC services not available". On LND 0.22 the TLS cert that
+ * waitForContainerCert watches for can appear before that state ends, so a
+ * GenSeed straight after it can fail. GenSeed has no side effects, so only
+ * that refusal is retried; any other error is thrown at once.
+ */
+export async function waitUnlockerReady(unlocker: SeedGenerator, what: string, timeoutMs: number): Promise<string[]> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      return (await unlocker.genSeed(GenSeedRequest.create({})).response).cipherSeedMnemonic;
+    } catch (err) {
+      const waiting = err instanceof Error && /waiting to start, RPC services not available/.test(err.message);
+      if (!waiting) throw err;
+      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what} to accept WalletUnlocker calls: ${err.message}`);
+      await sleep(500);
+    }
+  }
 }
 
 /** Polls until `isDone` holds, else throws with `what`. */
