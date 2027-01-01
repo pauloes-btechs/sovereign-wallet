@@ -318,11 +318,22 @@ export interface RouteFeeRequest {
      * timeout is reached. Note that the probing process itself can take longer
      * than the timeout if the HTLC becomes delayed or stuck. Canceling the context
      * of this call will not cancel the payment loop, the duration is only
-     * controlled by the timeout parameter.
+     * controlled by the timeout parameter. If the field is not set or is
+     * explicitly set to zero, the default value of 60 seconds will be applied.
      *
      * @generated from protobuf field: uint32 timeout = 4
      */
     timeout: number;
+    /**
+     *
+     * The channel ids of the channels that are allowed for the first hop. If
+     * empty, any channel may be used. This field is applicable to both
+     * graph-based fee estimation (using dest + amt_sat) and probe-based
+     * estimation (using payment_request).
+     *
+     * @generated from protobuf field: repeated uint64 outgoing_chan_ids = 5
+     */
+    outgoingChanIds: bigint[];
 }
 /**
  * @generated from protobuf message routerrpc.RouteFeeResponse
@@ -829,6 +840,14 @@ export interface BuildRouteRequest {
     firstHopCustomRecords: {
         [key: string]: Uint8Array;
     };
+    /**
+     *
+     * An optional source node public key from whose perspective the route is to be
+     * built. If empty, the router's identity key is assumed.
+     *
+     * @generated from protobuf field: bytes source_pub_key = 7
+     */
+    sourcePubKey: Uint8Array;
 }
 /**
  * @generated from protobuf message routerrpc.BuildRouteResponse
@@ -1996,7 +2015,8 @@ class RouteFeeRequest$Type extends MessageType<RouteFeeRequest> {
             { no: 1, name: "dest", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
             { no: 2, name: "amt_sat", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ },
             { no: 3, name: "payment_request", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 4, name: "timeout", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+            { no: 4, name: "timeout", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 5, name: "outgoing_chan_ids", kind: "scalar", repeat: 1 /*RepeatType.PACKED*/, T: 4 /*ScalarType.UINT64*/, L: 0 /*LongType.BIGINT*/ }
         ]);
     }
     create(value?: PartialMessage<RouteFeeRequest>): RouteFeeRequest {
@@ -2005,6 +2025,7 @@ class RouteFeeRequest$Type extends MessageType<RouteFeeRequest> {
         message.amtSat = 0n;
         message.paymentRequest = "";
         message.timeout = 0;
+        message.outgoingChanIds = [];
         if (value !== undefined)
             reflectionMergePartial<RouteFeeRequest>(this, message, value);
         return message;
@@ -2025,6 +2046,13 @@ class RouteFeeRequest$Type extends MessageType<RouteFeeRequest> {
                     break;
                 case /* uint32 timeout */ 4:
                     message.timeout = reader.uint32();
+                    break;
+                case /* repeated uint64 outgoing_chan_ids */ 5:
+                    if (wireType === WireType.LengthDelimited)
+                        for (let e = reader.int32() + reader.pos; reader.pos < e;)
+                            message.outgoingChanIds.push(reader.uint64().toBigInt());
+                    else
+                        message.outgoingChanIds.push(reader.uint64().toBigInt());
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2050,6 +2078,13 @@ class RouteFeeRequest$Type extends MessageType<RouteFeeRequest> {
         /* uint32 timeout = 4; */
         if (message.timeout !== 0)
             writer.tag(4, WireType.Varint).uint32(message.timeout);
+        /* repeated uint64 outgoing_chan_ids = 5; */
+        if (message.outgoingChanIds.length) {
+            writer.tag(5, WireType.LengthDelimited).fork();
+            for (let i = 0; i < message.outgoingChanIds.length; i++)
+                writer.uint64(message.outgoingChanIds[i]);
+            writer.join();
+        }
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -3148,7 +3183,8 @@ class BuildRouteRequest$Type extends MessageType<BuildRouteRequest> {
             { no: 3, name: "outgoing_chan_id", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
             { no: 4, name: "hop_pubkeys", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 12 /*ScalarType.BYTES*/ },
             { no: 5, name: "payment_addr", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
-            { no: 6, name: "first_hop_custom_records", kind: "map", K: 4 /*ScalarType.UINT64*/, V: { kind: "scalar", T: 12 /*ScalarType.BYTES*/ } }
+            { no: 6, name: "first_hop_custom_records", kind: "map", K: 4 /*ScalarType.UINT64*/, V: { kind: "scalar", T: 12 /*ScalarType.BYTES*/ } },
+            { no: 7, name: "source_pub_key", kind: "scalar", T: 12 /*ScalarType.BYTES*/ }
         ]);
     }
     create(value?: PartialMessage<BuildRouteRequest>): BuildRouteRequest {
@@ -3159,6 +3195,7 @@ class BuildRouteRequest$Type extends MessageType<BuildRouteRequest> {
         message.hopPubkeys = [];
         message.paymentAddr = new Uint8Array(0);
         message.firstHopCustomRecords = {};
+        message.sourcePubKey = new Uint8Array(0);
         if (value !== undefined)
             reflectionMergePartial<BuildRouteRequest>(this, message, value);
         return message;
@@ -3185,6 +3222,9 @@ class BuildRouteRequest$Type extends MessageType<BuildRouteRequest> {
                     break;
                 case /* map<uint64, bytes> first_hop_custom_records */ 6:
                     this.binaryReadMap6(message.firstHopCustomRecords, reader, options);
+                    break;
+                case /* bytes source_pub_key */ 7:
+                    message.sourcePubKey = reader.bytes();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -3232,6 +3272,9 @@ class BuildRouteRequest$Type extends MessageType<BuildRouteRequest> {
         /* map<uint64, bytes> first_hop_custom_records = 6; */
         for (let k of globalThis.Object.keys(message.firstHopCustomRecords))
             writer.tag(6, WireType.LengthDelimited).fork().tag(1, WireType.Varint).uint64(k).tag(2, WireType.LengthDelimited).bytes(message.firstHopCustomRecords[k]).join();
+        /* bytes source_pub_key = 7; */
+        if (message.sourcePubKey.length)
+            writer.tag(7, WireType.LengthDelimited).bytes(message.sourcePubKey);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

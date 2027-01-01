@@ -59,7 +59,7 @@ async function txInputs(node: Node, txid: string): Promise<number> {
   return pollUntil(
     `${node.name} to see ${txid}`,
     async () => {
-      const { transactions } = (await client.getTransactions({ startHeight: 0, endHeight: -1, account: '', indexOffset: 0, maxTransactions: 0 })).response;
+      const { transactions } = (await client.getTransactions({ startHeight: 0, endHeight: -1, account: '', indexOffset: 0, maxTransactions: 0, reverse: false })).response;
       const tx = transactions.find((t) => t.txHash === txid);
       if (tx === undefined) throw new Error('not seen yet');
       return tx.previousOutpoints.length;

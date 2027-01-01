@@ -5,6 +5,7 @@
 import {
   AddressType,
   ConnectPeerRequest,
+  GenSeedRequest,
   GetInfoRequest,
   ListChannelsRequest,
   NewAddressRequest,
@@ -24,6 +25,34 @@ import {
 
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** The WalletUnlocker call waitUnlockerReady needs (the generated client satisfies it). */
+export interface SeedGenerator {
+  genSeed(input: GenSeedRequest): { readonly response: Promise<{ readonly cipherSeedMnemonic: string[] }> };
+}
+
+/**
+ * Waits until a (re)started lnd accepts WalletUnlocker calls and returns a
+ * fresh seed from it. Right after a restart lnd's RPC state is
+ * waitingToStart and every call but the State service fails with "waiting
+ * to start, RPC services not available". On LND 0.22 the TLS cert that
+ * waitForContainerCert watches for can appear before that state ends, so a
+ * GenSeed straight after it can fail. GenSeed has no side effects, so only
+ * that refusal is retried; any other error is thrown at once.
+ */
+export async function waitUnlockerReady(unlocker: SeedGenerator, what: string, timeoutMs: number): Promise<string[]> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      return (await unlocker.genSeed(GenSeedRequest.create({})).response).cipherSeedMnemonic;
+    } catch (err) {
+      const waiting = err instanceof Error && /waiting to start, RPC services not available/.test(err.message);
+      if (!waiting) throw err;
+      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what} to accept WalletUnlocker calls: ${err.message}`);
+      await sleep(500);
+    }
+  }
 }
 
 /** Polls until `isDone` holds, else throws with `what`. */
@@ -122,16 +151,39 @@ export async function openChannelActive(
   await payer.connectPeer(
     ConnectPeerRequest.create({ addr: { pubkey: payeePubKeyHex, host: payeeHost } }),
   ).response;
-  const channelPoint = (
-    await payer
-      .openChannelSync(
-        OpenChannelRequest.create({
-          nodePubkey: Uint8Array.from(Buffer.from(payeePubKeyHex, 'hex')),
-          localFundingAmount: BigInt(amountSat),
-        }),
-      )
-      .response
+  // LND 0.22 refuses OpenChannel ("channels cannot be created before the
+  // wallet is fully synced") while its wallet catches up with freshly mined
+  // blocks, even after GetInfo reported synced. Wait for the wallet at the
+  // bitcoind tip, then retry the open on that refusal only: lnd checks it
+  // before any funding, so a refused open has no side effects.
+  const tip = (await getBlockchainInfo()).blocks;
+  await poll(
+    async () => payer.getInfo(GetInfoRequest.create({})).response,
+    (info) => info.walletSynced && info.blockHeight >= tip,
+    `payer wallet synced to the chain tip (${tip})`,
+    120_000,
   );
+  const openDeadline = Date.now() + 60_000;
+  let channelPoint: ChannelPoint;
+  for (;;) {
+    try {
+      channelPoint = (
+        await payer
+          .openChannelSync(
+            OpenChannelRequest.create({
+              nodePubkey: Uint8Array.from(Buffer.from(payeePubKeyHex, 'hex')),
+              localFundingAmount: BigInt(amountSat),
+            }),
+          )
+          .response
+      );
+      break;
+    } catch (err) {
+      const syncing = err instanceof Error && /channels cannot be created before the wallet is fully synced/.test(err.message);
+      if (!syncing || Date.now() > openDeadline) throw err;
+      await sleep(500);
+    }
+  }
   await mineBlocks(3);
   await poll(
     async () => (await payer.listChannels(ListChannelsRequest.create({}))).response.channels,

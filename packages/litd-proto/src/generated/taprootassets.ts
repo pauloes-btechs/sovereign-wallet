@@ -3044,6 +3044,169 @@ export interface BakeMacaroonResponse {
     macaroon: string;
 }
 /**
+ * @generated from protobuf message taprpc.ListAnchoringsRequest
+ */
+export interface ListAnchoringsRequest {
+    /**
+     * Only return anchorings registered by this site, when set.
+     *
+     * @generated from protobuf field: string site = 1
+     */
+    site: string;
+    /**
+     * Only return anchorings whose sensed phase has exactly this
+     * name, when set: one of unwitnessed, witnessed, conflicted,
+     * buried, abandoned. Any other value is an error.
+     *
+     * @generated from protobuf field: string phase = 2
+     */
+    phase: string;
+    /**
+     * Only return anchorings whose delivery is flagged stuck.
+     *
+     * @generated from protobuf field: bool stuck_only = 3
+     */
+    stuckOnly: boolean;
+    /**
+     * The maximum number of anchorings to return; at most 1000 per
+     * page. Zero requests the default page size of 100.
+     *
+     * @generated from protobuf field: int32 limit = 4
+     */
+    limit: number;
+    /**
+     * The number of matching anchorings to skip, for paging.
+     *
+     * @generated from protobuf field: int32 offset = 5
+     */
+    offset: number;
+}
+/**
+ * @generated from protobuf message taprpc.ListAnchoringsResponse
+ */
+export interface ListAnchoringsResponse {
+    /**
+     * The matching anchorings.
+     *
+     * @generated from protobuf field: repeated taprpc.Anchoring anchorings = 1
+     */
+    anchorings: Anchoring[];
+}
+/**
+ * @generated from protobuf message taprpc.Anchoring
+ */
+export interface Anchoring {
+    /**
+     * The registry-assigned identifier.
+     *
+     * @generated from protobuf field: int64 id = 1
+     */
+    id: bigint;
+    /**
+     * The owning site.
+     *
+     * @generated from protobuf field: string site = 2
+     */
+    site: string;
+    /**
+     * The sensed phase: the registry's derived truth. One of
+     * unwitnessed, witnessed, conflicted, buried, abandoned — the same
+     * vocabulary the request's phase filter takes, so a listed value
+     * filters verbatim.
+     *
+     * @generated from protobuf field: string phase = 3
+     */
+    phase: string;
+    /**
+     * The phase the owning site last durably acknowledged, in the
+     * same vocabulary as phase. The site is converged when this
+     * equals the sensed phase.
+     *
+     * @generated from protobuf field: string delivered_phase = 4
+     */
+    deliveredPhase: string;
+    /**
+     * The confirmation depth at which this anchoring is
+     * act-confirmed.
+     *
+     * @generated from protobuf field: uint32 threshold = 5
+     */
+    threshold: number;
+    /**
+     * The best height at registration time.
+     *
+     * @generated from protobuf field: uint32 created_height = 6
+     */
+    createdHeight: number;
+    /**
+     * Whether delivery has failed repeatedly; retries continue
+     * regardless. The stuck_reason field carries the last error.
+     *
+     * @generated from protobuf field: bool stuck = 7
+     */
+    stuck: boolean;
+    /**
+     * Failed delivery attempts since the last successful delivery.
+     *
+     * @generated from protobuf field: uint32 delivery_attempts = 8
+     */
+    deliveryAttempts: number;
+    /**
+     * The current witness transaction, when witnessed or buried.
+     *
+     * @generated from protobuf field: bytes witness_txid = 9
+     */
+    witnessTxid: Uint8Array;
+    /**
+     * The number of candidate spends observed for the trigger set.
+     *
+     * @generated from protobuf field: uint32 num_candidates = 10
+     */
+    numCandidates: number;
+    /**
+     * The sensed phase with its evidence summarized, human-readable.
+     *
+     * @generated from protobuf field: string phase_detail = 11
+     */
+    phaseDetail: string;
+    /**
+     * The delivered phase with its evidence summarized.
+     *
+     * @generated from protobuf field: string delivered_phase_detail = 12
+     */
+    deliveredPhaseDetail: string;
+    /**
+     * The error text of the most recent failed delivery attempt;
+     * empty after a successful delivery.
+     *
+     * @generated from protobuf field: string last_delivery_error = 13
+     */
+    lastDeliveryError: string;
+    /**
+     * The unix time the terminal phase was delivered; zero while
+     * live.
+     *
+     * @generated from protobuf field: int64 terminal_at = 14
+     */
+    terminalAt: bigint;
+    /**
+     * The last delivery error, surfaced once the anchoring is flagged
+     * stuck. Empty when the anchoring is not stuck.
+     *
+     * @generated from protobuf field: string stuck_reason = 15
+     */
+    stuckReason: string;
+    /**
+     * The site's per-registration identity key, opaque to the
+     * registry; empty when the site registered none. Each current
+     * site keys an anchoring by the hash of the transaction it stakes
+     * on, in the same byte order as witness_txid.
+     *
+     * @generated from protobuf field: bytes match_key = 16
+     */
+    matchKey: Uint8Array;
+}
+/**
  * @generated from protobuf enum taprpc.AssetType
  */
 export enum AssetType {
@@ -9695,6 +9858,299 @@ class BakeMacaroonResponse$Type extends MessageType<BakeMacaroonResponse> {
  * @generated MessageType for protobuf message taprpc.BakeMacaroonResponse
  */
 export const BakeMacaroonResponse = new BakeMacaroonResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ListAnchoringsRequest$Type extends MessageType<ListAnchoringsRequest> {
+    constructor() {
+        super("taprpc.ListAnchoringsRequest", [
+            { no: 1, name: "site", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "phase", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "stuck_only", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 4, name: "limit", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 5, name: "offset", kind: "scalar", T: 5 /*ScalarType.INT32*/ }
+        ]);
+    }
+    create(value?: PartialMessage<ListAnchoringsRequest>): ListAnchoringsRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.site = "";
+        message.phase = "";
+        message.stuckOnly = false;
+        message.limit = 0;
+        message.offset = 0;
+        if (value !== undefined)
+            reflectionMergePartial<ListAnchoringsRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ListAnchoringsRequest): ListAnchoringsRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string site */ 1:
+                    message.site = reader.string();
+                    break;
+                case /* string phase */ 2:
+                    message.phase = reader.string();
+                    break;
+                case /* bool stuck_only */ 3:
+                    message.stuckOnly = reader.bool();
+                    break;
+                case /* int32 limit */ 4:
+                    message.limit = reader.int32();
+                    break;
+                case /* int32 offset */ 5:
+                    message.offset = reader.int32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ListAnchoringsRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string site = 1; */
+        if (message.site !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.site);
+        /* string phase = 2; */
+        if (message.phase !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.phase);
+        /* bool stuck_only = 3; */
+        if (message.stuckOnly !== false)
+            writer.tag(3, WireType.Varint).bool(message.stuckOnly);
+        /* int32 limit = 4; */
+        if (message.limit !== 0)
+            writer.tag(4, WireType.Varint).int32(message.limit);
+        /* int32 offset = 5; */
+        if (message.offset !== 0)
+            writer.tag(5, WireType.Varint).int32(message.offset);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message taprpc.ListAnchoringsRequest
+ */
+export const ListAnchoringsRequest = new ListAnchoringsRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ListAnchoringsResponse$Type extends MessageType<ListAnchoringsResponse> {
+    constructor() {
+        super("taprpc.ListAnchoringsResponse", [
+            { no: 1, name: "anchorings", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Anchoring }
+        ]);
+    }
+    create(value?: PartialMessage<ListAnchoringsResponse>): ListAnchoringsResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.anchorings = [];
+        if (value !== undefined)
+            reflectionMergePartial<ListAnchoringsResponse>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ListAnchoringsResponse): ListAnchoringsResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated taprpc.Anchoring anchorings */ 1:
+                    message.anchorings.push(Anchoring.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ListAnchoringsResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated taprpc.Anchoring anchorings = 1; */
+        for (let i = 0; i < message.anchorings.length; i++)
+            Anchoring.internalBinaryWrite(message.anchorings[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message taprpc.ListAnchoringsResponse
+ */
+export const ListAnchoringsResponse = new ListAnchoringsResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class Anchoring$Type extends MessageType<Anchoring> {
+    constructor() {
+        super("taprpc.Anchoring", [
+            { no: 1, name: "id", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ },
+            { no: 2, name: "site", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "phase", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "delivered_phase", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "threshold", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 6, name: "created_height", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 7, name: "stuck", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 8, name: "delivery_attempts", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 9, name: "witness_txid", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 10, name: "num_candidates", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 11, name: "phase_detail", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 12, name: "delivered_phase_detail", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 13, name: "last_delivery_error", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 14, name: "terminal_at", kind: "scalar", T: 3 /*ScalarType.INT64*/, L: 0 /*LongType.BIGINT*/ },
+            { no: 15, name: "stuck_reason", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 16, name: "match_key", kind: "scalar", T: 12 /*ScalarType.BYTES*/ }
+        ]);
+    }
+    create(value?: PartialMessage<Anchoring>): Anchoring {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.id = 0n;
+        message.site = "";
+        message.phase = "";
+        message.deliveredPhase = "";
+        message.threshold = 0;
+        message.createdHeight = 0;
+        message.stuck = false;
+        message.deliveryAttempts = 0;
+        message.witnessTxid = new Uint8Array(0);
+        message.numCandidates = 0;
+        message.phaseDetail = "";
+        message.deliveredPhaseDetail = "";
+        message.lastDeliveryError = "";
+        message.terminalAt = 0n;
+        message.stuckReason = "";
+        message.matchKey = new Uint8Array(0);
+        if (value !== undefined)
+            reflectionMergePartial<Anchoring>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: Anchoring): Anchoring {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* int64 id */ 1:
+                    message.id = reader.int64().toBigInt();
+                    break;
+                case /* string site */ 2:
+                    message.site = reader.string();
+                    break;
+                case /* string phase */ 3:
+                    message.phase = reader.string();
+                    break;
+                case /* string delivered_phase */ 4:
+                    message.deliveredPhase = reader.string();
+                    break;
+                case /* uint32 threshold */ 5:
+                    message.threshold = reader.uint32();
+                    break;
+                case /* uint32 created_height */ 6:
+                    message.createdHeight = reader.uint32();
+                    break;
+                case /* bool stuck */ 7:
+                    message.stuck = reader.bool();
+                    break;
+                case /* uint32 delivery_attempts */ 8:
+                    message.deliveryAttempts = reader.uint32();
+                    break;
+                case /* bytes witness_txid */ 9:
+                    message.witnessTxid = reader.bytes();
+                    break;
+                case /* uint32 num_candidates */ 10:
+                    message.numCandidates = reader.uint32();
+                    break;
+                case /* string phase_detail */ 11:
+                    message.phaseDetail = reader.string();
+                    break;
+                case /* string delivered_phase_detail */ 12:
+                    message.deliveredPhaseDetail = reader.string();
+                    break;
+                case /* string last_delivery_error */ 13:
+                    message.lastDeliveryError = reader.string();
+                    break;
+                case /* int64 terminal_at */ 14:
+                    message.terminalAt = reader.int64().toBigInt();
+                    break;
+                case /* string stuck_reason */ 15:
+                    message.stuckReason = reader.string();
+                    break;
+                case /* bytes match_key */ 16:
+                    message.matchKey = reader.bytes();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: Anchoring, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* int64 id = 1; */
+        if (message.id !== 0n)
+            writer.tag(1, WireType.Varint).int64(message.id);
+        /* string site = 2; */
+        if (message.site !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.site);
+        /* string phase = 3; */
+        if (message.phase !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.phase);
+        /* string delivered_phase = 4; */
+        if (message.deliveredPhase !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.deliveredPhase);
+        /* uint32 threshold = 5; */
+        if (message.threshold !== 0)
+            writer.tag(5, WireType.Varint).uint32(message.threshold);
+        /* uint32 created_height = 6; */
+        if (message.createdHeight !== 0)
+            writer.tag(6, WireType.Varint).uint32(message.createdHeight);
+        /* bool stuck = 7; */
+        if (message.stuck !== false)
+            writer.tag(7, WireType.Varint).bool(message.stuck);
+        /* uint32 delivery_attempts = 8; */
+        if (message.deliveryAttempts !== 0)
+            writer.tag(8, WireType.Varint).uint32(message.deliveryAttempts);
+        /* bytes witness_txid = 9; */
+        if (message.witnessTxid.length)
+            writer.tag(9, WireType.LengthDelimited).bytes(message.witnessTxid);
+        /* uint32 num_candidates = 10; */
+        if (message.numCandidates !== 0)
+            writer.tag(10, WireType.Varint).uint32(message.numCandidates);
+        /* string phase_detail = 11; */
+        if (message.phaseDetail !== "")
+            writer.tag(11, WireType.LengthDelimited).string(message.phaseDetail);
+        /* string delivered_phase_detail = 12; */
+        if (message.deliveredPhaseDetail !== "")
+            writer.tag(12, WireType.LengthDelimited).string(message.deliveredPhaseDetail);
+        /* string last_delivery_error = 13; */
+        if (message.lastDeliveryError !== "")
+            writer.tag(13, WireType.LengthDelimited).string(message.lastDeliveryError);
+        /* int64 terminal_at = 14; */
+        if (message.terminalAt !== 0n)
+            writer.tag(14, WireType.Varint).int64(message.terminalAt);
+        /* string stuck_reason = 15; */
+        if (message.stuckReason !== "")
+            writer.tag(15, WireType.LengthDelimited).string(message.stuckReason);
+        /* bytes match_key = 16; */
+        if (message.matchKey.length)
+            writer.tag(16, WireType.LengthDelimited).bytes(message.matchKey);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message taprpc.Anchoring
+ */
+export const Anchoring = new Anchoring$Type();
 /**
  * @generated ServiceType for protobuf service taprpc.TaprootAssets
  */
@@ -9705,6 +10161,7 @@ export const TaprootAssets = new ServiceType("taprpc.TaprootAssets", [
     { name: "ListGroups", options: {}, I: ListGroupsRequest, O: ListGroupsResponse },
     { name: "ListBalances", options: {}, I: ListBalancesRequest, O: ListBalancesResponse },
     { name: "ListTransfers", options: {}, I: ListTransfersRequest, O: ListTransfersResponse },
+    { name: "ListAnchorings", options: {}, I: ListAnchoringsRequest, O: ListAnchoringsResponse },
     { name: "StopDaemon", options: {}, I: StopRequest, O: StopResponse },
     { name: "DebugLevel", options: {}, I: DebugLevelRequest, O: DebugLevelResponse },
     { name: "QueryAddrs", options: {}, I: QueryAddrRequest, O: QueryAddrResponse },

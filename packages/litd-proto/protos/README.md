@@ -1,4 +1,15 @@
-# Vendored LND protos — pinned to litd v0.17.8, unchanged through v0.17.11
+# Vendored LND protos — re-vendored for litd v0.18.0
+
+> **litd v0.18.0** (LND v0.22.0-beta, tapd v0.9.0, Loop v0.36.2-beta, Pool
+> v0.7.4-beta, Faraday v0.2.21-alpha): eight files were re-vendored at the
+> revisions v0.18.0's go.mod pins with `node scripts/upstream-watch/check.mjs
+> --write-protos` (issue #81, 2026-12-22): `lightning.proto`, `router.proto`,
+> `walletkit.proto`, `signer.proto`, `faraday.proto`, `taprootassets.proto`,
+> `assetwallet.proto`, `loop.proto`. `walletkit.proto` removed the
+> count-based lease lifetime (`release_after_spend_confs`,
+> `input_release_after_spend_confs`) in favour of `no_expiry`; the rest is
+> additive. `upstream.json` records each file's source. Where the notes
+> below name older revisions, those files are now at the v0.18.0 revisions.
 
 > litd v0.17.10 (LND v0.21.6-beta, tapd v0.8.8, Loop v0.35.2, Pool v0.7.2,
 > Faraday v0.2.20) and v0.17.11 (LND v0.21.8-beta, Loop v0.35.4-beta, others

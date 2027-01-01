@@ -450,6 +450,28 @@ export interface PublishAndLogRequest {
      * @generated from protobuf field: string label = 7
      */
     label: string;
+    /**
+     *
+     * If set, tapd signs and finalizes the anchor inputs of this transfer that
+     * spend anchor outputs it owns and that have no final witness yet. All other
+     * inputs must already be finalized.
+     *
+     * @generated from protobuf field: bool sign_anchor_inputs = 8
+     */
+    signAnchorInputs: boolean;
+    /**
+     *
+     * The proof files of asset inputs that this daemon's wallet holds no proof
+     * for, such as an input whose last transitions happened in transactions
+     * this daemon never saw. Each file must end in the proof of one of the
+     * transfer's inputs. The daemon verifies each file and stores it in its
+     * proof archive, replacing any copy stored there, so it can extend the
+     * input's proof once the anchor transaction confirms. A file for an input
+     * whose proof the wallet holds is ignored.
+     *
+     * @generated from protobuf field: repeated bytes input_proof_files = 9
+     */
+    inputProofFiles: Uint8Array[];
 }
 /**
  * @generated from protobuf message assetwalletrpc.NextInternalKeyRequest
@@ -1478,7 +1500,9 @@ class PublishAndLogRequest$Type extends MessageType<PublishAndLogRequest> {
             { no: 4, name: "change_output_index", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
             { no: 5, name: "lnd_locked_utxos", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => OutPoint },
             { no: 6, name: "skip_anchor_tx_broadcast", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
-            { no: 7, name: "label", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 7, name: "label", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 8, name: "sign_anchor_inputs", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 9, name: "input_proof_files", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 12 /*ScalarType.BYTES*/ }
         ]);
     }
     create(value?: PartialMessage<PublishAndLogRequest>): PublishAndLogRequest {
@@ -1490,6 +1514,8 @@ class PublishAndLogRequest$Type extends MessageType<PublishAndLogRequest> {
         message.lndLockedUtxos = [];
         message.skipAnchorTxBroadcast = false;
         message.label = "";
+        message.signAnchorInputs = false;
+        message.inputProofFiles = [];
         if (value !== undefined)
             reflectionMergePartial<PublishAndLogRequest>(this, message, value);
         return message;
@@ -1519,6 +1545,12 @@ class PublishAndLogRequest$Type extends MessageType<PublishAndLogRequest> {
                     break;
                 case /* string label */ 7:
                     message.label = reader.string();
+                    break;
+                case /* bool sign_anchor_inputs */ 8:
+                    message.signAnchorInputs = reader.bool();
+                    break;
+                case /* repeated bytes input_proof_files */ 9:
+                    message.inputProofFiles.push(reader.bytes());
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1553,6 +1585,12 @@ class PublishAndLogRequest$Type extends MessageType<PublishAndLogRequest> {
         /* string label = 7; */
         if (message.label !== "")
             writer.tag(7, WireType.LengthDelimited).string(message.label);
+        /* bool sign_anchor_inputs = 8; */
+        if (message.signAnchorInputs !== false)
+            writer.tag(8, WireType.Varint).bool(message.signAnchorInputs);
+        /* repeated bytes input_proof_files = 9; */
+        for (let i = 0; i < message.inputProofFiles.length; i++)
+            writer.tag(9, WireType.LengthDelimited).bytes(message.inputProofFiles[i]);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

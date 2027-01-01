@@ -1,16 +1,16 @@
 {
-  "$comment": "Pinned sidecar binaries. SHA256 values are copied verbatim from the signed release manifest (manifest-v0.17.11.txt, signature manifest-ViktorT-11-v0.17.11.sig verified against scripts/release-keys by scripts/verify-release.mjs) of lightninglabs/lightning-terminal v0.17.11. Keys are `${process.platform}-${process.arch}`. Re-pin via: node scripts/verify-release.mjs litd --tag=<tag> --write-lock --bundled=\"…\" — never add an unverified hash.",
+  "$comment": "Pinned sidecar binaries. SHA256 values are copied verbatim from the signed release manifest (manifest-v0.18.0.txt, signature manifest-ViktorT-11-v0.18.0.sig verified against scripts/release-keys by scripts/verify-release.mjs) of lightninglabs/lightning-terminal v0.18.0. Keys are `${process.platform}-${process.arch}`. Re-pin via: node scripts/verify-release.mjs litd --tag=<tag> --write-lock --bundled=\"…\" — never add an unverified hash.",
   "litd": {
     "repo": "lightninglabs/lightning-terminal",
-    "tag": "v0.17.11",
+    "tag": "v0.18.0",
     "assetPrefix": "lightning-terminal",
-    "bundledUpstream": "LND v0.21.8-beta, tapd v0.8.8, Loop v0.35.4, Pool v0.7.2, Faraday v0.2.20",
+    "bundledUpstream": "LND v0.22.0-beta, tapd v0.9.0, Loop v0.36.2, Pool v0.7.4, Faraday v0.2.21",
     "sha256": {
-      "linux-x64": "2b806a04d9001e56c7e763dc8d7f42beb03519f4283728d1a667f61111be6130",
-      "linux-arm64": "1024e9b74575c65df6e308488bcdcd60509b57aae852d6ac32607836f568d082",
-      "darwin-x64": "5d44a03090e8d5ca33f0d12f279bb10895c81967f5de7777fb9dd3fface16c7f",
-      "darwin-arm64": "87c9121222fbb90b890ed1df66b236d41d869915dc1e72e3f3242c14ea4da81f",
-      "win32-x64": "4c8dd3279386b8fa0589bc3b26972e2269286b2d440d1b3a08cb63f1c9a3eb77"
+      "linux-x64": "8991500365d7d8538d2ce0918dc9727f5c87ce1b61ec47363f4d1d74a6fbda75",
+      "linux-arm64": "9577585872907a3e238a4c7c1a880e8dbea580ab02efd5b3cb742a8e360ac401",
+      "darwin-x64": "ebcfae8a06edecb1b72a16f13a05cc2fe3736fda8203ed82d1b2660f305c3db9",
+      "darwin-arm64": "223edc9cebdd2757596d4c6ef55b00d8a8b3bb631425674ea21ff1f9dc2c0612",
+      "win32-x64": "26c01ed83b346e5c914e6dfea7276a5fb3241cd9530ae6d69a45773e2c6bd735"
     }
   }
 }

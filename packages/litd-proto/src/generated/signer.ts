@@ -291,6 +291,15 @@ export interface SignMessageReq {
      * @generated from protobuf field: bytes tag = 7
      */
     tag: Uint8Array;
+    /**
+     *
+     * An optional 32-byte scalar that the private key is multiplied with (modulo
+     * the curve order) before creating a Schnorr signature. It is applied before
+     * the Taproot tweak. This option can only be used when schnorr_sig is true.
+     *
+     * @generated from protobuf field: bytes schnorr_sig_mul_tweak = 8
+     */
+    schnorrSigMulTweak: Uint8Array;
 }
 /**
  * @generated from protobuf message signrpc.SignMessageResp
@@ -1391,7 +1400,8 @@ class SignMessageReq$Type extends MessageType<SignMessageReq> {
             { no: 4, name: "compact_sig", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 5, name: "schnorr_sig", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 6, name: "schnorr_sig_tap_tweak", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
-            { no: 7, name: "tag", kind: "scalar", T: 12 /*ScalarType.BYTES*/ }
+            { no: 7, name: "tag", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 8, name: "schnorr_sig_mul_tweak", kind: "scalar", T: 12 /*ScalarType.BYTES*/ }
         ]);
     }
     create(value?: PartialMessage<SignMessageReq>): SignMessageReq {
@@ -1402,6 +1412,7 @@ class SignMessageReq$Type extends MessageType<SignMessageReq> {
         message.schnorrSig = false;
         message.schnorrSigTapTweak = new Uint8Array(0);
         message.tag = new Uint8Array(0);
+        message.schnorrSigMulTweak = new Uint8Array(0);
         if (value !== undefined)
             reflectionMergePartial<SignMessageReq>(this, message, value);
         return message;
@@ -1431,6 +1442,9 @@ class SignMessageReq$Type extends MessageType<SignMessageReq> {
                     break;
                 case /* bytes tag */ 7:
                     message.tag = reader.bytes();
+                    break;
+                case /* bytes schnorr_sig_mul_tweak */ 8:
+                    message.schnorrSigMulTweak = reader.bytes();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1465,6 +1479,9 @@ class SignMessageReq$Type extends MessageType<SignMessageReq> {
         /* bytes tag = 7; */
         if (message.tag.length)
             writer.tag(7, WireType.LengthDelimited).bytes(message.tag);
+        /* bytes schnorr_sig_mul_tweak = 8; */
+        if (message.schnorrSigMulTweak.length)
+            writer.tag(8, WireType.LengthDelimited).bytes(message.schnorrSigMulTweak);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

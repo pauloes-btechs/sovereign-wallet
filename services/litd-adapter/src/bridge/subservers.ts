@@ -437,7 +437,10 @@ export interface FeeReportView {
 }
 
 export function mapInvoice(i: Readonly<{ rHash: Uint8Array; memo: string; value: bigint; amtPaidSat: bigint; state: number; creationDate: bigint; settleDate: bigint; expiry: bigint; paymentRequest: string; isKeysend: boolean }>): InvoiceView {
-  const state = (['open', 'settled', 'canceled', 'accepted'] as const)[i.state] ?? 'open';
+  // LND 0.22 PENDING_SETTLE: the preimage is out but an HTLC can still be
+  // reclaimed on chain, so it is not yet credited. It is shown as pending
+  // ('accepted'), never 'open' (unpaid) nor 'settled'.
+  const state = (['open', 'settled', 'canceled', 'accepted', 'accepted'] as const)[i.state] ?? 'open';
   return {
     paymentHashHex: hex(i.rHash),
     memo: i.memo,

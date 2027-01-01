@@ -4,6 +4,8 @@
 import type { RpcTransport } from "@protobuf-ts/runtime-rpc";
 import type { ServiceInfo } from "@protobuf-ts/runtime-rpc";
 import { SwapClient } from "./loop";
+import type { ListStaticAddressesResponse } from "./loop";
+import type { ListStaticAddressesRequest } from "./loop";
 import type { StaticOpenChannelResponse } from "./loop";
 import type { StaticOpenChannelRequest } from "./loop";
 import type { StaticAddressLoopInResponse } from "./loop";
@@ -20,6 +22,8 @@ import type { WithdrawDepositsResponse } from "./loop";
 import type { WithdrawDepositsRequest } from "./loop";
 import type { ListUnspentDepositsResponse } from "./loop";
 import type { ListUnspentDepositsRequest } from "./loop";
+import type { UpdateStaticAddressLabelResponse } from "./loop";
+import type { UpdateStaticAddressLabelRequest } from "./loop";
 import type { NewStaticAddressResponse } from "./loop";
 import type { NewStaticAddressRequest } from "./loop";
 import type { ListInstantOutsResponse } from "./loop";
@@ -233,7 +237,9 @@ export interface ISwapClientClient {
      * loop: `suggestswaps`
      * SuggestSwaps returns a list of recommended swaps based on the current
      * state of your node's channels and it's liquidity manager parameters.
-     * Note that only loop out suggestions are currently supported.
+     * Note that only loop out suggestions are currently supported. When easy
+     * autoloop is enabled, the response holds the loop out that easy autoloop
+     * would make next, or the reason that it would not make one.
      * [EXPERIMENTAL]: endpoint is subject to change.
      *
      * @generated from protobuf rpc: SuggestSwaps
@@ -270,12 +276,22 @@ export interface ISwapClientClient {
      */
     listInstantOuts(input: ListInstantOutsRequest, options?: RpcOptions): UnaryCall<ListInstantOutsRequest, ListInstantOutsResponse>;
     /**
-     * loop: `static newstaticaddress`
-     * NewStaticAddress requests a new static address for loop-ins from the server.
+     * loop: `static new`
+     * NewStaticAddress derives a fresh static receive address on every request.
+     * This RPC never funds the address.
+     * The CLI's static new and static deposit commands use this RPC. Only static
+     * deposit prints lncli instructions for funding the returned address.
      *
      * @generated from protobuf rpc: NewStaticAddress
      */
     newStaticAddress(input: NewStaticAddressRequest, options?: RpcOptions): UnaryCall<NewStaticAddressRequest, NewStaticAddressResponse>;
+    /**
+     * loop: `static updatelabel`
+     * UpdateStaticAddressLabel updates the local label for a static address.
+     *
+     * @generated from protobuf rpc: UpdateStaticAddressLabel
+     */
+    updateStaticAddressLabel(input: UpdateStaticAddressLabelRequest, options?: RpcOptions): UnaryCall<UpdateStaticAddressLabelRequest, UpdateStaticAddressLabelResponse>;
     /**
      * loop: `static listunspentdeposits`
      * ListUnspentDeposits returns a list of utxos deposited at a static address.
@@ -336,6 +352,15 @@ export interface ISwapClientClient {
      * @generated from protobuf rpc: StaticOpenChannel
      */
     staticOpenChannel(input: StaticOpenChannelRequest, options?: RpcOptions): UnaryCall<StaticOpenChannelRequest, StaticOpenChannelResponse>;
+    /**
+     * loop: `static listaddresses`
+     * ListStaticAddresses lists saved static addresses, including addresses that
+     * have never received a deposit. Each page reads a fresh database snapshot
+     * and orders addresses by ID.
+     *
+     * @generated from protobuf rpc: ListStaticAddresses
+     */
+    listStaticAddresses(input: ListStaticAddressesRequest, options?: RpcOptions): UnaryCall<ListStaticAddressesRequest, ListStaticAddressesResponse>;
 }
 /**
  *
@@ -564,7 +589,9 @@ export class SwapClientClient implements ISwapClientClient, ServiceInfo {
      * loop: `suggestswaps`
      * SuggestSwaps returns a list of recommended swaps based on the current
      * state of your node's channels and it's liquidity manager parameters.
-     * Note that only loop out suggestions are currently supported.
+     * Note that only loop out suggestions are currently supported. When easy
+     * autoloop is enabled, the response holds the loop out that easy autoloop
+     * would make next, or the reason that it would not make one.
      * [EXPERIMENTAL]: endpoint is subject to change.
      *
      * @generated from protobuf rpc: SuggestSwaps
@@ -616,8 +643,11 @@ export class SwapClientClient implements ISwapClientClient, ServiceInfo {
         return stackIntercept<ListInstantOutsRequest, ListInstantOutsResponse>("unary", this._transport, method, opt, input);
     }
     /**
-     * loop: `static newstaticaddress`
-     * NewStaticAddress requests a new static address for loop-ins from the server.
+     * loop: `static new`
+     * NewStaticAddress derives a fresh static receive address on every request.
+     * This RPC never funds the address.
+     * The CLI's static new and static deposit commands use this RPC. Only static
+     * deposit prints lncli instructions for funding the returned address.
      *
      * @generated from protobuf rpc: NewStaticAddress
      */
@@ -626,13 +656,23 @@ export class SwapClientClient implements ISwapClientClient, ServiceInfo {
         return stackIntercept<NewStaticAddressRequest, NewStaticAddressResponse>("unary", this._transport, method, opt, input);
     }
     /**
+     * loop: `static updatelabel`
+     * UpdateStaticAddressLabel updates the local label for a static address.
+     *
+     * @generated from protobuf rpc: UpdateStaticAddressLabel
+     */
+    updateStaticAddressLabel(input: UpdateStaticAddressLabelRequest, options?: RpcOptions): UnaryCall<UpdateStaticAddressLabelRequest, UpdateStaticAddressLabelResponse> {
+        const method = this.methods[25], opt = this._transport.mergeOptions(options);
+        return stackIntercept<UpdateStaticAddressLabelRequest, UpdateStaticAddressLabelResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
      * loop: `static listunspentdeposits`
      * ListUnspentDeposits returns a list of utxos deposited at a static address.
      *
      * @generated from protobuf rpc: ListUnspentDeposits
      */
     listUnspentDeposits(input: ListUnspentDepositsRequest, options?: RpcOptions): UnaryCall<ListUnspentDepositsRequest, ListUnspentDepositsResponse> {
-        const method = this.methods[25], opt = this._transport.mergeOptions(options);
+        const method = this.methods[26], opt = this._transport.mergeOptions(options);
         return stackIntercept<ListUnspentDepositsRequest, ListUnspentDepositsResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -642,7 +682,7 @@ export class SwapClientClient implements ISwapClientClient, ServiceInfo {
      * @generated from protobuf rpc: WithdrawDeposits
      */
     withdrawDeposits(input: WithdrawDepositsRequest, options?: RpcOptions): UnaryCall<WithdrawDepositsRequest, WithdrawDepositsResponse> {
-        const method = this.methods[26], opt = this._transport.mergeOptions(options);
+        const method = this.methods[27], opt = this._transport.mergeOptions(options);
         return stackIntercept<WithdrawDepositsRequest, WithdrawDepositsResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -653,7 +693,7 @@ export class SwapClientClient implements ISwapClientClient, ServiceInfo {
      * @generated from protobuf rpc: ListStaticAddressDeposits
      */
     listStaticAddressDeposits(input: ListStaticAddressDepositsRequest, options?: RpcOptions): UnaryCall<ListStaticAddressDepositsRequest, ListStaticAddressDepositsResponse> {
-        const method = this.methods[27], opt = this._transport.mergeOptions(options);
+        const method = this.methods[28], opt = this._transport.mergeOptions(options);
         return stackIntercept<ListStaticAddressDepositsRequest, ListStaticAddressDepositsResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -663,7 +703,7 @@ export class SwapClientClient implements ISwapClientClient, ServiceInfo {
      * @generated from protobuf rpc: ListStaticAddressWithdrawals
      */
     listStaticAddressWithdrawals(input: ListStaticAddressWithdrawalRequest, options?: RpcOptions): UnaryCall<ListStaticAddressWithdrawalRequest, ListStaticAddressWithdrawalResponse> {
-        const method = this.methods[28], opt = this._transport.mergeOptions(options);
+        const method = this.methods[29], opt = this._transport.mergeOptions(options);
         return stackIntercept<ListStaticAddressWithdrawalRequest, ListStaticAddressWithdrawalResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -674,7 +714,7 @@ export class SwapClientClient implements ISwapClientClient, ServiceInfo {
      * @generated from protobuf rpc: ListStaticAddressSwaps
      */
     listStaticAddressSwaps(input: ListStaticAddressSwapsRequest, options?: RpcOptions): UnaryCall<ListStaticAddressSwapsRequest, ListStaticAddressSwapsResponse> {
-        const method = this.methods[29], opt = this._transport.mergeOptions(options);
+        const method = this.methods[30], opt = this._transport.mergeOptions(options);
         return stackIntercept<ListStaticAddressSwapsRequest, ListStaticAddressSwapsResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -685,7 +725,7 @@ export class SwapClientClient implements ISwapClientClient, ServiceInfo {
      * @generated from protobuf rpc: GetStaticAddressSummary
      */
     getStaticAddressSummary(input: StaticAddressSummaryRequest, options?: RpcOptions): UnaryCall<StaticAddressSummaryRequest, StaticAddressSummaryResponse> {
-        const method = this.methods[30], opt = this._transport.mergeOptions(options);
+        const method = this.methods[31], opt = this._transport.mergeOptions(options);
         return stackIntercept<StaticAddressSummaryRequest, StaticAddressSummaryResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -695,7 +735,7 @@ export class SwapClientClient implements ISwapClientClient, ServiceInfo {
      * @generated from protobuf rpc: StaticAddressLoopIn
      */
     staticAddressLoopIn(input: StaticAddressLoopInRequest, options?: RpcOptions): UnaryCall<StaticAddressLoopInRequest, StaticAddressLoopInResponse> {
-        const method = this.methods[31], opt = this._transport.mergeOptions(options);
+        const method = this.methods[32], opt = this._transport.mergeOptions(options);
         return stackIntercept<StaticAddressLoopInRequest, StaticAddressLoopInResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -706,7 +746,19 @@ export class SwapClientClient implements ISwapClientClient, ServiceInfo {
      * @generated from protobuf rpc: StaticOpenChannel
      */
     staticOpenChannel(input: StaticOpenChannelRequest, options?: RpcOptions): UnaryCall<StaticOpenChannelRequest, StaticOpenChannelResponse> {
-        const method = this.methods[32], opt = this._transport.mergeOptions(options);
+        const method = this.methods[33], opt = this._transport.mergeOptions(options);
         return stackIntercept<StaticOpenChannelRequest, StaticOpenChannelResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * loop: `static listaddresses`
+     * ListStaticAddresses lists saved static addresses, including addresses that
+     * have never received a deposit. Each page reads a fresh database snapshot
+     * and orders addresses by ID.
+     *
+     * @generated from protobuf rpc: ListStaticAddresses
+     */
+    listStaticAddresses(input: ListStaticAddressesRequest, options?: RpcOptions): UnaryCall<ListStaticAddressesRequest, ListStaticAddressesResponse> {
+        const method = this.methods[34], opt = this._transport.mergeOptions(options);
+        return stackIntercept<ListStaticAddressesRequest, ListStaticAddressesResponse>("unary", this._transport, method, opt, input);
     }
 }
